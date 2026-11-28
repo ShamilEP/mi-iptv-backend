@@ -114,6 +114,7 @@ import { AggregateQoeMetrics } from './application/diagnostics/aggregate-qoe-met
 import { GetNetworkDiagnostics } from './application/diagnostics/get-network-diagnostics.js';
 import { IngestQoeEvents } from './application/diagnostics/ingest-qoe-events.js';
 import { InMemoryQoeEventRepository } from './infrastructure/persistence/in-memory-qoe-event-repository.js';
+import { InMemoryTelemetryConsentRepository } from './infrastructure/persistence/in-memory-telemetry-consent-repository.js';
 import { createDevicesRoutes } from './presentation/http/routes/devices-routes.js';
 import { createDiagnosticsRoutes } from './presentation/http/routes/diagnostics-routes.js';
 import { createHealthRoute } from './presentation/http/routes/health-route.js';
@@ -590,7 +591,11 @@ async function bootstrap(): Promise<void> {
   // BE-090/091: anonymous QoE ingest + dashboard aggregates (in-memory).
   // BE-092: latency probe for the client diagnostics screen (no persistence).
   const qoeEventRepository = new InMemoryQoeEventRepository();
-  const ingestQoeEvents = new IngestQoeEvents(qoeEventRepository);
+  const telemetryConsent = new InMemoryTelemetryConsentRepository();
+  const ingestQoeEvents = new IngestQoeEvents(
+    qoeEventRepository,
+    telemetryConsent,
+  );
   const aggregateQoeMetrics = new AggregateQoeMetrics(qoeEventRepository);
   const getNetworkDiagnostics = new GetNetworkDiagnostics();
   for (const route of createDiagnosticsRoutes({

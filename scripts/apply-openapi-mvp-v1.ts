@@ -367,7 +367,7 @@ const newPaths: Record<string, Record<string, unknown>> = {
       operationId: 'ingestQoeEvents',
       summary: 'Ingest anonymous QoE telemetry',
       description:
-        'Batch QoE events (FR-029). Honor client telemetry opt-out; store anonymous session ids only (SEC-040).',
+        'Batch QoE events (FR-029). telemetryOptIn false discards the batch and remembers opt-out for that anonymous session until a later request sets true (BE-093 / NFR-006). Store anonymous session ids only (SEC-040).',
       tags: ['diagnostics'],
       parameters: [accountHeader],
       requestBody: {
@@ -607,7 +607,12 @@ const newSchemas: Record<string, unknown> = {
     additionalProperties: false,
     properties: {
       anonymousSessionId: { type: 'string', minLength: 1 },
-      telemetryOptIn: { type: 'boolean', default: true },
+      telemetryOptIn: {
+        type: 'boolean',
+        default: true,
+        description:
+          'Client consent flag. false discards the batch and opts this anonymousSessionId out until a later request sends true. Omitted stores events unless that session already opted out.',
+      },
       appVersion: { type: 'string' },
       deviceModel: { type: 'string' },
       network: {

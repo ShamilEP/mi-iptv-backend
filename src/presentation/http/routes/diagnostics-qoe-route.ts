@@ -7,7 +7,6 @@ import { DomainError } from '../../../domain/shared/domain-error.js';
 import { QOE_BATCH_MAX_EVENTS } from '../../../domain/telemetry/qoe-batch.js';
 import {
   asObject,
-  optionalBoolean,
   optionalNumber,
   optionalString,
   requiredString,
@@ -35,8 +34,9 @@ const EVENT_KEYS = new Set([
 ]);
 
 /**
- * POST /api/v1/diagnostics/qoe (BE-090).
+ * POST /api/v1/diagnostics/qoe (BE-090 / BE-093).
  * Auth via gateway JWT; account id is never forwarded to persistence.
+ * `telemetryOptIn: false` discards the batch before event parsing.
  */
 export async function handleIngestQoeEvents(
   request: HttpRequest,
@@ -77,6 +77,22 @@ export async function handleIngestQoeEvents(
         },
       };
     }
+  }
+
+  const telemetryOptIn = readTelemetryOptIn(body);
+  if (telemetryOptIn === 'invalid') {
+    return {
+      statusCode: 400,
+      headers: JSON_HEADERS,
+      body: {
+        error: 'telemetryOptIn must be a boolean',
+        code: 'QOE_CONSENT_INVALID',
+      },
+    };
+  }
+
+  if (telemetryOptIn === false) {
+    return acknowledgeOptOut(body, ingestQoeEvents);
   }
 
   const anonymousSessionId = requiredString(body.anonymousSessionId);
@@ -123,14 +139,13 @@ export async function handleIngestQoeEvents(
   }
 
   try {
-    const telemetryOptIn = optionalBoolean(body.telemetryOptIn);
     const appVersion = optionalString(body.appVersion);
     const deviceModel = optionalString(body.deviceModel);
     const network = optionalString(body.network);
     const result = await ingestQoeEvents.execute({
       anonymousSessionId,
       events,
-      ...(telemetryOptIn !== undefined ? { telemetryOptIn } : {}),
+      ...(telemetryOptIn === true ? { telemetryOptIn: true } : {}),
       ...(appVersion !== undefined ? { appVersion } : {}),
       ...(deviceModel !== undefined ? { deviceModel } : {}),
       ...(network !== undefined ? { network } : {}),
@@ -142,6 +157,44 @@ export async function handleIngestQoeEvents(
       body: {
         accepted: result.accepted,
         ...(result.skippedOptOut === true ? { skippedOptOut: true } : {}),
+      },
+    };
+  } catch (error: unknown) {
+    return mapQoeDomainError(error);
+  }
+}
+
+function readTelemetryOptIn(
+  body: Record<string, unknown>,
+): boolean | 'invalid' | undefined {
+  if (!Object.prototype.hasOwnProperty.call(body, 'telemetryOptIn')) {
+    return undefined;
+  }
+  return typeof body.telemetryOptIn === 'boolean'
+    ? body.telemetryOptIn
+    : 'invalid';
+}
+
+async function acknowledgeOptOut(
+  body: Record<string, unknown>,
+  ingestQoeEvents: IngestQoeEvents,
+): Promise<HttpResponse> {
+  try {
+    const anonymousSessionId =
+      typeof body.anonymousSessionId === 'string'
+        ? body.anonymousSessionId
+        : '';
+    const result = await ingestQoeEvents.execute({
+      anonymousSessionId,
+      telemetryOptIn: false,
+      events: [],
+    });
+    return {
+      statusCode: 202,
+      headers: JSON_HEADERS,
+      body: {
+        accepted: result.accepted,
+        skippedOptOut: true,
       },
     };
   } catch (error: unknown) {
