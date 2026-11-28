@@ -25,7 +25,9 @@ import { SetParentalPin } from './application/profiles/set-parental-pin.js';
 import { UpdateProfile } from './application/profiles/update-profile.js';
 import { UpdateProfileRestrictions } from './application/profiles/update-profile-restrictions.js';
 import { VerifyParentalPin } from './application/profiles/verify-parental-pin.js';
+import { FetchProprietaryCatalog } from './application/catalog/fetch-proprietary-catalog.js';
 import { FetchXtreamCatalog } from './application/catalog/fetch-xtream-catalog.js';
+import { DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS } from './application/catalog/proprietary-catalog-limits.js';
 import { ParseM3uPlaylist } from './application/catalog/parse-m3u-playlist.js';
 import { ParseXmltvGuide } from './application/catalog/parse-xmltv-guide.js';
 import { DeviceHeartbeat } from './application/devices/device-heartbeat.js';
@@ -68,6 +70,7 @@ import { loadSourceHttpGuardConfig } from './config/source-http-guard.js';
 import { createIoredisRedisClientFromUrl } from './infrastructure/cache/ioredis-redis-client.js';
 import { InMemoryRedisClient } from './infrastructure/cache/in-memory-redis-client.js';
 import { RedisAccessTokenDenyList } from './infrastructure/cache/redis-access-token-deny-list.js';
+import { HttpProprietaryCatalogClient } from './infrastructure/catalog/http-proprietary-catalog-client.js';
 import { HttpXtreamCodesClient } from './infrastructure/catalog/http-xtream-codes-client.js';
 import { IsolatedM3uPlaylistParser } from './infrastructure/catalog/isolated-m3u-playlist-parser.js';
 import { IsolatedXmltvGuideParser } from './infrastructure/catalog/isolated-xmltv-guide-parser.js';
@@ -241,9 +244,10 @@ async function bootstrap(): Promise<void> {
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
   const validateSourceUrl = new ValidateSourceUrl(new NodeDnsResolver());
+  const sourceHttpClient = new NodeSourceHttpClient();
   const fetchSourceUrlSafely = new FetchSourceUrlSafely(
     validateSourceUrl,
-    new NodeSourceHttpClient(),
+    sourceHttpClient,
     sourceHttpGuard,
   );
 
@@ -264,6 +268,21 @@ async function bootstrap(): Promise<void> {
   // BE-045: Xtream Codes player_api adapter (SSRF-safe fetch).
   const xtreamClient = new HttpXtreamCodesClient(fetchSourceUrlSafely);
   const fetchXtreamCatalog = new FetchXtreamCatalog(xtreamClient);
+
+  // BE-046: proprietary catalog provider client (frozen mock contract, PRD-002).
+  const proprietaryCatalogClient = new HttpProprietaryCatalogClient(
+    validateSourceUrl,
+    sourceHttpClient,
+    {
+      timeoutMs: sourceHttpGuard.timeoutMs,
+      maxResponseBytes: sourceHttpGuard.maxResponseBytes,
+      pageSize: DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS.pageSize,
+      maxPages: DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS.maxPages,
+    },
+  );
+  const fetchProprietaryCatalog = new FetchProprietaryCatalog(
+    proprietaryCatalogClient,
+  );
 
   // BE-043: source connectivity test with classified reasons.
   const testSource = new TestSource(
@@ -683,6 +702,7 @@ async function bootstrap(): Promise<void> {
     xmltvParserMaxOldGenMb: xmltvParserLimits.maxOldGenerationSizeMb,
     xmltvParserReady: Boolean(parseXmltvGuide),
     xtreamAdapterReady: Boolean(fetchXtreamCatalog),
+    proprietaryCatalogAdapterReady: Boolean(fetchProprietaryCatalog),
     secretsLoaded,
   });
 }

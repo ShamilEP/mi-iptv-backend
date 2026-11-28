@@ -9,6 +9,11 @@ export type SourceHttpRequest = {
   readonly method?: 'GET' | 'HEAD';
   readonly timeoutMs: number;
   readonly maxResponseBytes: number;
+  /**
+   * Extra request headers. `Host` and `Connection` are ignored so callers
+   * cannot override the SSRF connect target or keep the socket open.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
 };
 
 export type SourceHttpResponse = {

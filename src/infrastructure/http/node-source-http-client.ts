@@ -38,8 +38,8 @@ export class NodeSourceHttpClient implements SourceHttpClient {
         path: `${url.pathname}${url.search}`,
         method: input.method ?? 'GET',
         headers: {
+          ...sanitizedExtraHeaders(input.headers),
           Host: hostHeader(input.hostname, url.port, isHttps),
-          Accept: '*/*',
           Connection: 'close',
         },
         timeout: input.timeoutMs,
@@ -108,6 +108,34 @@ export class NodeSourceHttpClient implements SourceHttpClient {
       req.end();
     });
   }
+}
+
+const BLOCKED_REQUEST_HEADERS = new Set([
+  'host',
+  'connection',
+  'content-length',
+  'transfer-encoding',
+]);
+
+function sanitizedExtraHeaders(
+  headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  const sanitized: Record<string, string> = {};
+  if (headers !== undefined) {
+    for (const [key, value] of Object.entries(headers)) {
+      if (BLOCKED_REQUEST_HEADERS.has(key.toLowerCase())) {
+        continue;
+      }
+      sanitized[key] = value;
+    }
+  }
+  const hasAccept = Object.keys(sanitized).some(
+    (key) => key.toLowerCase() === 'accept',
+  );
+  if (!hasAccept) {
+    sanitized['Accept'] = '*/*';
+  }
+  return sanitized;
 }
 
 function hostHeader(hostname: string, port: string, isHttps: boolean): string {
