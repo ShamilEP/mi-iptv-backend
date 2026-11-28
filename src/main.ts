@@ -53,6 +53,7 @@ import { GetProfileSettings } from './application/sync/get-profile-settings.js';
 import { GetSyncState } from './application/sync/get-sync-state.js';
 import { ListFavorites } from './application/sync/list-favorites.js';
 import { ListPlaybackHistory } from './application/sync/list-playback-history.js';
+import { NotifySyncStateChanged } from './application/sync/notify-sync-state-changed.js';
 import { SetFavorite } from './application/sync/set-favorite.js';
 import { UpsertPlaybackState } from './application/sync/upsert-playback-state.js';
 import { UpsertProfileSettings } from './application/sync/upsert-profile-settings.js';
@@ -237,19 +238,6 @@ async function bootstrap(): Promise<void> {
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
   const validateSourceUrl = new ValidateSourceUrl(new NodeDnsResolver());
-  const createSource = new CreateSource(
-    sourceRepository,
-    sourceCredentialCipher,
-    accountSyncClock,
-    validateSourceUrl,
-  );
-  const updateSource = new UpdateSource(
-    sourceRepository,
-    sourceCredentialCipher,
-    accountSyncClock,
-    validateSourceUrl,
-  );
-  const deleteSource = new DeleteSource(sourceRepository, accountSyncClock);
   const fetchSourceUrlSafely = new FetchSourceUrlSafely(
     validateSourceUrl,
     new NodeSourceHttpClient(),
@@ -346,6 +334,31 @@ async function bootstrap(): Promise<void> {
     logger,
   });
 
+  // BE-068: wake peer sockets so they pull GET /sync/state after a delta.
+  const notifySyncStateChanged = new NotifySyncStateChanged(
+    deviceRepository,
+    fanOutDeviceCommand,
+  );
+  const createSource = new CreateSource(
+    sourceRepository,
+    sourceCredentialCipher,
+    accountSyncClock,
+    validateSourceUrl,
+    notifySyncStateChanged,
+  );
+  const updateSource = new UpdateSource(
+    sourceRepository,
+    sourceCredentialCipher,
+    accountSyncClock,
+    validateSourceUrl,
+    notifySyncStateChanged,
+  );
+  const deleteSource = new DeleteSource(
+    sourceRepository,
+    accountSyncClock,
+    notifySyncStateChanged,
+  );
+
   // BE-061/BE-063/BE-065: sync writes + shared SyncLog (in-memory until Postgres).
   const syncLogRepository = new InMemorySyncLogRepository();
   const playbackSyncRepository = new InMemoryPlaybackSyncRepository(
@@ -355,6 +368,7 @@ async function bootstrap(): Promise<void> {
   const upsertPlaybackState = new UpsertPlaybackState(
     playbackSyncRepository,
     profileRepository,
+    notifySyncStateChanged,
   );
   const favoriteSyncRepository = new InMemoryFavoriteSyncRepository(
     syncLogRepository,
@@ -367,6 +381,7 @@ async function bootstrap(): Promise<void> {
   const setFavorite = new SetFavorite(
     favoriteSyncRepository,
     profileRepository,
+    notifySyncStateChanged,
   );
   const listPlaybackHistory = new ListPlaybackHistory(
     playbackSyncRepository,
@@ -389,6 +404,7 @@ async function bootstrap(): Promise<void> {
     upsertPlaybackState,
     setFavorite,
     upsertProfileSettings,
+    notifySyncStateChanged,
   );
   const getSyncState = new GetSyncState(
     accountSyncClock,
@@ -702,7 +718,10 @@ function resolveJwtSigningKeyStore(
     return new EnvJwtSigningKeyStore({
       privateKeyPem: privateKey,
       publicKeyPem: publicKey,
-      activeKid: activeKid !== undefined && activeKid.length > 0 ? activeKid : 'dev-ephemeral',
+      activeKid:
+        activeKid !== undefined && activeKid.length > 0
+          ? activeKid
+          : 'dev-ephemeral',
     });
   }
   throw new Error(

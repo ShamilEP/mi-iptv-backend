@@ -81,6 +81,7 @@ async function handleCreate(
   try {
     const priority = optionalNumber(body.priority);
     const credentials = optionalCredentials(body.credentials);
+    const deviceId = actingDeviceId(request);
     const source = await createSource.execute({
       accountId,
       kind: String(body.kind ?? ''),
@@ -88,6 +89,7 @@ async function handleCreate(
       uriRef: String(body.uriRef ?? ''),
       ...(priority !== undefined ? { priority } : {}),
       ...(credentials !== undefined ? { credentials } : {}),
+      ...(deviceId !== undefined ? { deviceId } : {}),
     });
     return { statusCode: 201, headers: JSON_HEADERS, body: source };
   } catch (error: unknown) {
@@ -125,6 +127,7 @@ async function handleUpdate(
     const priority = optionalNumber(body.priority);
     const enabled = optionalBoolean(body.enabled);
     const credentials = optionalCredentials(body.credentials);
+    const deviceId = actingDeviceId(request);
     const source = await updateSource.execute({
       accountId,
       sourceId,
@@ -133,6 +136,7 @@ async function handleUpdate(
       ...(priority !== undefined ? { priority } : {}),
       ...(enabled !== undefined ? { enabled } : {}),
       ...(credentials !== undefined ? { credentials } : {}),
+      ...(deviceId !== undefined ? { deviceId } : {}),
     });
     return { statusCode: 200, headers: JSON_HEADERS, body: source };
   } catch (error: unknown) {
@@ -157,7 +161,12 @@ async function handleDelete(
     };
   }
   try {
-    await deleteSource.execute(accountId, sourceId);
+    const deviceId = actingDeviceId(request);
+    await deleteSource.execute(
+      accountId,
+      sourceId,
+      deviceId === undefined ? undefined : { deviceId },
+    );
     return { statusCode: 204, headers: JSON_HEADERS };
   } catch (error: unknown) {
     return mapDomainError(error);
@@ -190,6 +199,14 @@ async function handleTest(
   } catch (error: unknown) {
     return mapDomainError(error);
   }
+}
+
+function actingDeviceId(request: HttpRequest): string | undefined {
+  const deviceId = request.auth?.deviceId?.trim();
+  if (deviceId === undefined || deviceId.length === 0) {
+    return undefined;
+  }
+  return deviceId;
 }
 
 function requireAccountId(request: HttpRequest): string | HttpResponse {
