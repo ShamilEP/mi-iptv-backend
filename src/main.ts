@@ -111,6 +111,7 @@ import type { Duplex } from 'node:stream';
 import { createAccountRoutes } from './presentation/http/routes/account-routes.js';
 import { createAuthRoutes } from './presentation/http/routes/auth-routes.js';
 import { AggregateQoeMetrics } from './application/diagnostics/aggregate-qoe-metrics.js';
+import { GetNetworkDiagnostics } from './application/diagnostics/get-network-diagnostics.js';
 import { IngestQoeEvents } from './application/diagnostics/ingest-qoe-events.js';
 import { InMemoryQoeEventRepository } from './infrastructure/persistence/in-memory-qoe-event-repository.js';
 import { createDevicesRoutes } from './presentation/http/routes/devices-routes.js';
@@ -587,12 +588,15 @@ async function bootstrap(): Promise<void> {
   }
 
   // BE-090/091: anonymous QoE ingest + dashboard aggregates (in-memory).
+  // BE-092: latency probe for the client diagnostics screen (no persistence).
   const qoeEventRepository = new InMemoryQoeEventRepository();
   const ingestQoeEvents = new IngestQoeEvents(qoeEventRepository);
   const aggregateQoeMetrics = new AggregateQoeMetrics(qoeEventRepository);
+  const getNetworkDiagnostics = new GetNetworkDiagnostics();
   for (const route of createDiagnosticsRoutes({
     ingestQoeEvents,
     aggregateQoeMetrics,
+    getNetworkDiagnostics,
   })) {
     httpServer.register(route);
   }
@@ -652,6 +656,7 @@ async function bootstrap(): Promise<void> {
     qoeIngestReady: Boolean(ingestQoeEvents),
     qoeIngestPersistence: 'in-memory',
     qoeAggregateReady: Boolean(aggregateQoeMetrics),
+    networkDiagnosticsReady: Boolean(getNetworkDiagnostics),
     realtimeGatewayReady: Boolean(realtimeGateway),
     realtimePubSubFanOutReady: Boolean(fanOutDeviceCommand),
     sendToTvReady: Boolean(sendToTv),

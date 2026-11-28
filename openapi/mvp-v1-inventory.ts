@@ -225,7 +225,7 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     method: 'GET',
     path: '/api/v1/diagnostics/network',
     operationId: 'networkDiagnostics',
-    implemented: false,
+    implemented: true,
   },
 
   {
