@@ -7,6 +7,7 @@ import { IngestQoeEvents } from '../../src/application/diagnostics/ingest-qoe-ev
 import { DomainError } from '../../src/domain/shared/domain-error.js';
 import { QOE_BATCH_MAX_EVENTS } from '../../src/domain/telemetry/qoe-batch.js';
 import { InMemoryQoeEventRepository } from '../../src/infrastructure/persistence/in-memory-qoe-event-repository.js';
+import { InMemoryTelemetryConsentRepository } from '../../src/infrastructure/persistence/in-memory-telemetry-consent-repository.js';
 import { MVP_V1_OPERATIONS } from '../../openapi/mvp-v1-inventory.js';
 import { createDiagnosticsRoutes } from '../../src/presentation/http/routes/diagnostics-routes.js';
 import { ROUTE_CATALOG } from '../../src/presentation/http/route-catalog.js';
@@ -15,7 +16,10 @@ const sessionId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 function buildApi() {
   const repository = new InMemoryQoeEventRepository();
-  const ingest = new IngestQoeEvents(repository);
+  const ingest = new IngestQoeEvents(
+    repository,
+    new InMemoryTelemetryConsentRepository(),
+  );
   return { repository, ingest };
 }
 

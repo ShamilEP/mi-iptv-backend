@@ -21,7 +21,7 @@ errors by source provider — with anonymous session ids only.
 | --- | --- | --- |
 | `anonymousSessionId` | yes | UUID (maps to `telemetry.qoe_events.session_id`) |
 | `events` | yes | 1–100 `QoeEvent` items |
-| `telemetryOptIn` | no | default `true`; `false` → no-op `{ accepted: 0, skippedOptOut: true }` |
+| `telemetryOptIn` | no | Consent flag. `false` discards the batch and remembers the opt-out (BE-093). |
 | `appVersion` | no | batch-level |
 | `deviceModel` | no | batch-level |
 | `network` | no | batch-level label (`wifi`, `ethernet`, `cellular`, …); not an IP |
@@ -51,5 +51,5 @@ Sprint 0: `InMemoryQoeEventRepository`. Postgres `telemetry.qoe_events` adapter 
 ## Out of scope
 
 - Hourly rollup / Grafana scrape (implemented in BE-091: `GET /metrics/qoe`)
-- Telemetry opt-out preference sync surface beyond request flag (BE-093)
+- Remembered session opt-out is BE-093 (`docs/backend/093-telemetry-opt-out.md`)
 - `GET /diagnostics/network` (BE-092)

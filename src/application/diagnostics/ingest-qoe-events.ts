@@ -3,9 +3,12 @@ import {
   assertQoeBatchSize,
   assertSourceProvider,
   parseAnonymousSessionId,
+  tryParseAnonymousSessionId,
 } from '../../domain/telemetry/qoe-batch.js';
+import { shouldStoreTelemetryEvents } from '../../domain/telemetry/telemetry-consent.js';
 import type { QoeEventRecord } from '../../domain/telemetry/qoe-event.js';
 import type { QoeEventRepository } from '../ports/qoe-event-repository.js';
+import type { TelemetryConsentRepository } from '../ports/telemetry-consent-repository.js';
 
 export type IngestQoeEventInput = {
   readonly sourceProvider: string;
@@ -31,13 +34,27 @@ export type IngestQoeEventsResult = {
 
 /**
  * POST /api/v1/diagnostics/qoe — anonymous QoE batch ingest (BE-090 / FR-029).
- * Honors telemetry opt-out; never persists account ids.
+ * Disabled consent never persists events (BE-093). Account ids are never stored.
  */
 export class IngestQoeEvents {
-  constructor(private readonly repository: QoeEventRepository) {}
+  constructor(
+    private readonly repository: QoeEventRepository,
+    private readonly consent: TelemetryConsentRepository,
+  ) {}
 
   async execute(input: IngestQoeEventsInput): Promise<IngestQoeEventsResult> {
-    if (input.telemetryOptIn === false) {
+    const sessionId = tryParseAnonymousSessionId(input.anonymousSessionId);
+    const sessionOptedOut =
+      sessionId !== null && (await this.consent.isOptedOut(sessionId));
+    const consentInput =
+      input.telemetryOptIn === undefined
+        ? { sessionOptedOut }
+        : { telemetryOptIn: input.telemetryOptIn, sessionOptedOut };
+
+    if (!shouldStoreTelemetryEvents(consentInput)) {
+      if (input.telemetryOptIn === false && sessionId !== null) {
+        await this.consent.setOptedOut(sessionId, true);
+      }
       return { accepted: 0, skippedOptOut: true };
     }
 
@@ -74,6 +91,9 @@ export class IngestQoeEvents {
     }));
 
     const accepted = await this.repository.insertMany(records);
+    if (input.telemetryOptIn === true) {
+      await this.consent.setOptedOut(anonymousSessionId, false);
+    }
     return { accepted };
   }
 }

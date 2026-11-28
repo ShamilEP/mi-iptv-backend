@@ -5,6 +5,7 @@ import { AggregateQoeMetrics } from '../../src/application/diagnostics/aggregate
 import { GetNetworkDiagnostics } from '../../src/application/diagnostics/get-network-diagnostics.js';
 import { IngestQoeEvents } from '../../src/application/diagnostics/ingest-qoe-events.js';
 import { InMemoryQoeEventRepository } from '../../src/infrastructure/persistence/in-memory-qoe-event-repository.js';
+import { InMemoryTelemetryConsentRepository } from '../../src/infrastructure/persistence/in-memory-telemetry-consent-repository.js';
 import { MVP_V1_OPERATIONS } from '../../openapi/mvp-v1-inventory.js';
 import { resolveRouteAuth } from '../../src/presentation/http/gateway/api-gateway.js';
 import { ROUTE_CATALOG } from '../../src/presentation/http/route-catalog.js';
@@ -15,7 +16,10 @@ const fixedNow = new Date('2026-11-28T22:30:00.000Z');
 function routesWithClock(now: () => Date = () => fixedNow) {
   const repository = new InMemoryQoeEventRepository();
   return createDiagnosticsRoutes({
-    ingestQoeEvents: new IngestQoeEvents(repository),
+    ingestQoeEvents: new IngestQoeEvents(
+      repository,
+      new InMemoryTelemetryConsentRepository(),
+    ),
     aggregateQoeMetrics: new AggregateQoeMetrics(repository),
     getNetworkDiagnostics: new GetNetworkDiagnostics(now),
   });

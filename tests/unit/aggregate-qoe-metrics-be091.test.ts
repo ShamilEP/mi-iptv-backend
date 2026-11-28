@@ -14,6 +14,7 @@ import {
 import { nearestRankPercentile } from '../../src/domain/telemetry/qoe-percentile.js';
 import type { QoeEventRecord } from '../../src/domain/telemetry/qoe-event.js';
 import { InMemoryQoeEventRepository } from '../../src/infrastructure/persistence/in-memory-qoe-event-repository.js';
+import { InMemoryTelemetryConsentRepository } from '../../src/infrastructure/persistence/in-memory-telemetry-consent-repository.js';
 import { MVP_V1_OPERATIONS } from '../../openapi/mvp-v1-inventory.js';
 import { resolveRouteAuth } from '../../src/presentation/http/gateway/api-gateway.js';
 import { NodeHttpServer } from '../../src/presentation/http/node-http-server.js';
@@ -187,7 +188,10 @@ describe('QoE aggregation (BE-091)', () => {
     assert.equal(other?.errorRate, 0);
 
     const routes = createDiagnosticsRoutes({
-      ingestQoeEvents: new IngestQoeEvents(new InMemoryQoeEventRepository()),
+      ingestQoeEvents: new IngestQoeEvents(
+        new InMemoryQoeEventRepository(),
+        new InMemoryTelemetryConsentRepository(),
+      ),
       aggregateQoeMetrics: new AggregateQoeMetrics(
         new InMemoryQoeEventRepository(),
       ),
@@ -221,7 +225,10 @@ describe('QoE aggregation (BE-091)', () => {
 
   it('rejects an invalid scrape window and serves plain text on the wire', async () => {
     const repository = new InMemoryQoeEventRepository();
-    const ingest = new IngestQoeEvents(repository);
+    const ingest = new IngestQoeEvents(
+      repository,
+      new InMemoryTelemetryConsentRepository(),
+    );
     await ingest.execute({
       anonymousSessionId: sessionId,
       appVersion: '1.2.0',

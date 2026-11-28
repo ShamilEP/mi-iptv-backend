@@ -25,15 +25,23 @@ export function assertQoeBatchSize(eventCount: number): void {
   }
 }
 
-export function parseAnonymousSessionId(value: string): string {
+export function tryParseAnonymousSessionId(value: string): string | null {
   const trimmed = value.trim();
   if (!ANONYMOUS_SESSION_ID_PATTERN.test(trimmed)) {
+    return null;
+  }
+  return trimmed.toLowerCase();
+}
+
+export function parseAnonymousSessionId(value: string): string {
+  const parsed = tryParseAnonymousSessionId(value);
+  if (parsed === null) {
     throw new DomainError(
       'anonymousSessionId must be a UUID',
       'QOE_SESSION_INVALID',
     );
   }
-  return trimmed.toLowerCase();
+  return parsed;
 }
 
 export function assertNonNegativeInt(
