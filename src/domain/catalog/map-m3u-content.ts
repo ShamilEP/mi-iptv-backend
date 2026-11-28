@@ -37,6 +37,7 @@ export function mapM3uEntries(
         genres: entry.groupTitle === null ? [] : [entry.groupTitle],
         poster: entry.tvgLogo,
         providerItemId,
+        group: type === 'channel' ? entry.groupTitle : null,
         source: {
           sourceId: ref.sourceId,
           kind: ref.kind,

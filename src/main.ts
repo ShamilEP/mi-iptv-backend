@@ -27,6 +27,7 @@ import { UpdateProfileRestrictions } from './application/profiles/update-profile
 import { VerifyParentalPin } from './application/profiles/verify-parental-pin.js';
 import { FetchProprietaryCatalog } from './application/catalog/fetch-proprietary-catalog.js';
 import { FetchXtreamCatalog } from './application/catalog/fetch-xtream-catalog.js';
+import { ListCatalogChannels } from './application/catalog/list-catalog-channels.js';
 import { DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS } from './application/catalog/proprietary-catalog-limits.js';
 import { ParseM3uPlaylist } from './application/catalog/parse-m3u-playlist.js';
 import { ParseXmltvGuide } from './application/catalog/parse-xmltv-guide.js';
@@ -86,6 +87,7 @@ import { JsonConsoleLogger } from './infrastructure/logging/json-console-logger.
 import { NodeDnsResolver } from './infrastructure/net/node-dns-resolver.js';
 import { InMemoryAccountRepository } from './infrastructure/persistence/in-memory-account-repository.js';
 import { InMemoryAccountSyncClock } from './infrastructure/persistence/in-memory-account-sync-clock.js';
+import { InMemoryCatalogChannelRepository } from './infrastructure/persistence/in-memory-catalog-channel-repository.js';
 import { InMemoryDeviceCommandRepository } from './infrastructure/persistence/in-memory-device-command-repository.js';
 import { InMemoryDeviceRepository } from './infrastructure/persistence/in-memory-device-repository.js';
 import { InMemoryFavoriteSyncRepository } from './infrastructure/persistence/in-memory-favorite-sync-repository.js';
@@ -113,6 +115,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { createAccountRoutes } from './presentation/http/routes/account-routes.js';
 import { createAuthRoutes } from './presentation/http/routes/auth-routes.js';
+import { createCatalogRoutes } from './presentation/http/routes/catalog-routes.js';
 import { AggregateQoeMetrics } from './application/diagnostics/aggregate-qoe-metrics.js';
 import { GetNetworkDiagnostics } from './application/diagnostics/get-network-diagnostics.js';
 import { IngestQoeEvents } from './application/diagnostics/ingest-qoe-events.js';
@@ -241,6 +244,9 @@ async function bootstrap(): Promise<void> {
 
   const sourceRepository = new InMemorySourceRepository();
   const listSources = new ListSources(sourceRepository);
+  // BE-050: merged channel index (ingest/refresh writes land here in BE-049).
+  const catalogChannelRepository = new InMemoryCatalogChannelRepository();
+  const listCatalogChannels = new ListCatalogChannels(catalogChannelRepository);
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
   const validateSourceUrl = new ValidateSourceUrl(new NodeDnsResolver());
@@ -583,6 +589,11 @@ async function bootstrap(): Promise<void> {
   })) {
     httpServer.register(route);
   }
+  for (const route of createCatalogRoutes({
+    listCatalogChannels,
+  })) {
+    httpServer.register(route);
+  }
   for (const route of createDevicesRoutes({
     listDevices,
     registerDevice,
@@ -669,6 +680,8 @@ async function bootstrap(): Promise<void> {
     sourceCredentialCipherReady: true,
     sourceCredentialsDataKeyInjected: secretsLoaded.sourceCredentialsDataKey,
     sourceRegistryPersistence: 'in-memory',
+    catalogChannelsReady: Boolean(listCatalogChannels),
+    catalogChannelPersistence: 'in-memory',
     deviceRegistryPersistence: 'in-memory',
     companionPushFallbackReady: Boolean(notifyCompanionStatusFallback),
     playbackSyncPersistence: 'in-memory',

@@ -16,7 +16,10 @@ import {
   sanitizeStreamUri,
   sourceEntryKey,
 } from './canonical-identity.js';
-import { normalizeDisplayText } from './display-text.js';
+import {
+  normalizeDisplayText,
+  normalizeOptionalDisplayText,
+} from './display-text.js';
 
 const GENRE_LIMIT = 32;
 
@@ -37,6 +40,9 @@ export type CanonicalDraft = {
   readonly banner: string | null;
   readonly providerItemId: string;
   readonly source: CanonicalContentSource;
+  readonly group: string | null;
+  readonly language: string | null;
+  readonly country: string | null;
 };
 
 export type CanonicalDraftInput = {
@@ -50,6 +56,9 @@ export type CanonicalDraftInput = {
   readonly providerItemId: string;
   readonly source: CanonicalContentSource;
   readonly protocolHint?: CanonicalStreamProtocol | null;
+  readonly group?: string | null;
+  readonly language?: string | null;
+  readonly country?: string | null;
 };
 
 /**
@@ -94,6 +103,9 @@ export function createCanonicalDraft(
       protocol,
       priority: input.source.priority,
     },
+    group: normalizeOptionalDisplayText(input.group),
+    language: normalizeOptionalDisplayText(input.language),
+    country: normalizeOptionalDisplayText(input.country),
   };
 }
 
@@ -120,6 +132,9 @@ type Bucket = {
   readonly genres: string[];
   poster: string | null;
   banner: string | null;
+  group: string | null;
+  language: string | null;
+  country: string | null;
   readonly sources: CanonicalContentSource[];
   readonly sourceKeys: Set<string>;
 };
@@ -151,6 +166,9 @@ export function assembleCanonicalContent(
         genres: [],
         poster: draft.poster,
         banner: draft.banner,
+        group: draft.group,
+        language: draft.language,
+        country: draft.country,
         sources: [],
         sourceKeys: new Set<string>(),
       };
@@ -162,6 +180,15 @@ export function assembleCanonicalContent(
     }
     if (bucket.banner === null && draft.banner !== null) {
       bucket.banner = draft.banner;
+    }
+    if (bucket.group === null && draft.group !== null) {
+      bucket.group = draft.group;
+    }
+    if (bucket.language === null && draft.language !== null) {
+      bucket.language = draft.language;
+    }
+    if (bucket.country === null && draft.country !== null) {
+      bucket.country = draft.country;
     }
     const key = sourceEntryKey(draft.source);
     if (!bucket.sourceKeys.has(key)) {
@@ -186,6 +213,9 @@ function toContent(bucket: Bucket): CanonicalContent {
     artwork,
     genres: bucket.genres,
     sources: [...bucket.sources].sort(compareSources),
+    group: bucket.type === 'channel' ? bucket.group : null,
+    language: bucket.type === 'channel' ? bucket.language : null,
+    country: bucket.type === 'channel' ? bucket.country : null,
   };
 }
 

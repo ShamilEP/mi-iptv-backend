@@ -33,6 +33,12 @@ export type CanonicalContent = {
   readonly artwork: CanonicalArtwork;
   readonly genres: readonly string[];
   readonly sources: readonly CanonicalContentSource[];
+  /** Live group/category when known (BE-050 filters). Null for VOD. */
+  readonly group: string | null;
+  /** Optional BCP-47 / playlist language tag for channel filters. */
+  readonly language: string | null;
+  /** Optional ISO-style country / region tag for channel filters. */
+  readonly country: string | null;
 };
 
 export type CanonicalNormalizeResult = {

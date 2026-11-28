@@ -22,15 +22,17 @@ export function mapXtreamCatalog(
   let skippedCount = 0;
 
   for (const stream of catalog.liveStreams) {
+    const genres = genresFor(liveCategories, stream.categoryId);
     skippedCount += collectDraft(
       drafts,
       createCanonicalDraft({
         type: 'channel',
         title: stream.name,
         epgId: stream.epgChannelId,
-        genres: genresFor(liveCategories, stream.categoryId),
+        genres,
         poster: stream.streamIcon,
         providerItemId: stream.streamId,
+        group: genres[0] ?? null,
         source: source(ref, stream.streamUrl),
       }),
     );

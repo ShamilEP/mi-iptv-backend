@@ -21,6 +21,7 @@ share an identity collapse into one item.
 | `title` | Display text. The preferred source (lowest `priority`, then `sourceId`) wins |
 | `artwork.poster` / `banner` | `http`/`https` only; otherwise null. Preferred source wins; gaps are filled |
 | `genres` | Display labels, case-insensitive unique, cap 32 |
+| `group` / `language` / `country` | Channel filters (BE-050). VOD rows keep these null. Preferred source wins; later rows fill gaps |
 | `sources[]` | `sourceId`, `kind`, `streamUri`, `protocol` (`hls \| dash \| ts \| null`), `priority` |
 
 `streamUri` is null for Xtream and proprietary series containers (episode URLs are
@@ -56,8 +57,10 @@ pelicula/cine → `vod_movie`. Otherwise a positive EXTINF duration is
 `vod_movie`. Everything else is `channel`.
 
 Xtream live, VOD, and series lists map to those three types. Category name is
-the genre. Proprietary channels, movies, and series map directly; movie and
-series years come from the payload.
+the genre (and live `group`). Proprietary channels, movies, and series map
+directly; proprietary `group` becomes channel `group`; movie and series years
+come from the payload. M3U `group-title` is both a genre label and channel
+`group` for live rows.
 
 ## Entry point
 

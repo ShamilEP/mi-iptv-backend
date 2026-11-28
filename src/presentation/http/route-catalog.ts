@@ -143,6 +143,11 @@ export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = [
   },
   {
     method: 'GET',
+    path: '/api/v1/catalog/channels',
+    operationId: 'listCatalogChannels',
+  },
+  {
+    method: 'GET',
     path: '/api/v1/devices',
     operationId: 'listDevices',
   },
