@@ -1,0 +1,131 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1500 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [
+        {
+          "expr": "mi_iptv_qoe_ttff_ms{quantile=\"0.5\"}",
+          "legendFormat": "P50 {{app_version}} / {{device}} / {{network}}",
+          "refId": "A"
+        }
+      ],
+      "title": "TTFF P50 by app version, device, network",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [
+        {
+          "expr": "mi_iptv_qoe_ttff_ms{quantile=\"0.95\"}",
+          "legendFormat": "P95 {{app_version}} / {{device}} / {{network}}",
+          "refId": "A"
+        }
+      ],
+      "title": "TTFF P95 by app version, device, network",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "targets": [
+        {
+          "expr": "mi_iptv_qoe_rebuffer_duration_ms{quantile=\"0.5\"}",
+          "legendFormat": "P50 {{app_version}} / {{device}} / {{network}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mi_iptv_qoe_rebuffer_duration_ms{quantile=\"0.95\"}",
+          "legendFormat": "P95 {{app_version}} / {{device}} / {{network}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Rebuffer duration P50/P95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "targets": [
+        {
+          "expr": "mi_iptv_qoe_provider_error_rate",
+          "legendFormat": "{{source_provider}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Stream error rate by source provider",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "id": 5,
+      "targets": [
+        {
+          "expr": "mi_iptv_qoe_ttff_hour_ms{quantile=\"0.5\"}",
+          "legendFormat": "P50 {{hour}} {{app_version}} / {{device}} / {{network}}",
+          "refId": "A"
+        },
+        {
+          "expr": "mi_iptv_qoe_ttff_hour_ms{quantile=\"0.95\"}",
+          "legendFormat": "P95 {{hour}} {{app_version}} / {{device}} / {{network}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Hourly TTFF P50/P95",
+      "type": "table"
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["mi-iptv", "qoe"],
+  "templating": { "list": [] },
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": {},
+  "timezone": "utc",
+  "title": "Mi IPTV QoE",
+  "uid": "mi-iptv-qoe",
+  "version": 1
+}

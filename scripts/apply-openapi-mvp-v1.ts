@@ -52,7 +52,9 @@ const newPaths: Record<string, Record<string, unknown>> = {
         required: true,
         content: {
           'application/json': {
-            schema: { $ref: '#/components/schemas/RequestPasswordResetRequest' },
+            schema: {
+              $ref: '#/components/schemas/RequestPasswordResetRequest',
+            },
           },
         },
       },
@@ -61,7 +63,9 @@ const newPaths: Record<string, Record<string, unknown>> = {
           description: 'Accepted (email sent only if the account exists)',
           content: {
             'application/json': {
-              schema: { $ref: '#/components/schemas/RequestPasswordResetResponse' },
+              schema: {
+                $ref: '#/components/schemas/RequestPasswordResetResponse',
+              },
             },
           },
         },
@@ -80,7 +84,9 @@ const newPaths: Record<string, Record<string, unknown>> = {
         required: true,
         content: {
           'application/json': {
-            schema: { $ref: '#/components/schemas/ConfirmPasswordResetRequest' },
+            schema: {
+              $ref: '#/components/schemas/ConfirmPasswordResetRequest',
+            },
           },
         },
       },
@@ -95,7 +101,8 @@ const newPaths: Record<string, Record<string, unknown>> = {
     get: {
       operationId: 'listCatalogChannels',
       summary: 'List normalized live channels',
-      description: 'Merged user sources + proprietary catalog with optional filters and pagination (BE-050).',
+      description:
+        'Merged user sources + proprietary catalog with optional filters and pagination (BE-050).',
       tags: ['catalog'],
       parameters: [
         accountHeader,
@@ -311,6 +318,50 @@ const newPaths: Record<string, Record<string, unknown>> = {
       },
     },
   },
+  '/metrics/qoe': {
+    get: {
+      operationId: 'scrapeQoeMetrics',
+      summary: 'Scrape aggregated QoE metrics for Grafana',
+      description:
+        'Prometheus text exposition of anonymous QoE aggregates (BE-091 / NFR-008 / Infra §4.2). Gauges are P50/P95 time-to-first-frame and rebuffer duration by app version, device, and network, plus stream error rate per source provider. Hourly series use a `hour` label. No session or account identifiers. Public like `/health` so Prometheus can scrape it; restrict at the load balancer when the API is internet-facing.',
+      tags: ['diagnostics'],
+      parameters: [
+        {
+          name: 'windowHours',
+          in: 'query',
+          required: false,
+          schema: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 168,
+            default: 24,
+          },
+        },
+      ],
+      responses: {
+        '200': {
+          description: 'Prometheus text exposition',
+          content: {
+            'text/plain': {
+              schema: {
+                type: 'string',
+                example:
+                  '# TYPE mi_iptv_qoe_ttff_ms gauge\nmi_iptv_qoe_ttff_ms{quantile="0.5",app_version="1.2.0",device="Shield",network="wifi"} 1200\n',
+              },
+            },
+          },
+        },
+        '400': {
+          description: 'Invalid windowHours',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+            },
+          },
+        },
+      },
+    },
+  },
   '/api/v1/diagnostics/qoe': {
     post: {
       operationId: 'ingestQoeEvents',
@@ -362,7 +413,8 @@ const newPaths: Record<string, Record<string, unknown>> = {
           name: 'access_token',
           in: 'query',
           required: false,
-          description: 'JWT access token when the client cannot set Upgrade Authorization',
+          description:
+            'JWT access token when the client cannot set Upgrade Authorization',
           schema: { type: 'string' },
         },
         {
@@ -558,6 +610,11 @@ const newSchemas: Record<string, unknown> = {
       telemetryOptIn: { type: 'boolean', default: true },
       appVersion: { type: 'string' },
       deviceModel: { type: 'string' },
+      network: {
+        type: 'string',
+        description:
+          'Client network label (wifi, ethernet, cellular). Not an IP address.',
+      },
       events: {
         type: 'array',
         minItems: 1,
@@ -613,13 +670,29 @@ function main(): void {
   doc.tags = [
     { name: 'auth', description: 'Account authentication and password reset' },
     { name: 'account', description: 'Account export and deletion' },
-    { name: 'profiles', description: 'Profiles, parental controls, watch history' },
+    {
+      name: 'profiles',
+      description: 'Profiles, parental controls, watch history',
+    },
     { name: 'sources', description: 'IPTV source registry' },
-    { name: 'catalog', description: 'Normalized channels, VOD, search, detail' },
-    { name: 'sync', description: 'Offline-first sync (playback, favorites, settings, sources delta)' },
-    { name: 'devices', description: 'Device registry, heartbeat, send-to-TV, companion status' },
+    {
+      name: 'catalog',
+      description: 'Normalized channels, VOD, search, detail',
+    },
+    {
+      name: 'sync',
+      description:
+        'Offline-first sync (playback, favorites, settings, sources delta)',
+    },
+    {
+      name: 'devices',
+      description: 'Device registry, heartbeat, send-to-TV, companion status',
+    },
     { name: 'diagnostics', description: 'QoE and network diagnostics' },
-    { name: 'realtime', description: 'WebSocket companion↔TV control (ADR-007)' },
+    {
+      name: 'realtime',
+      description: 'WebSocket companion↔TV control (ADR-007)',
+    },
     { name: 'ops', description: 'Operational probes' },
   ];
 

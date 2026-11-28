@@ -41,7 +41,7 @@ export type HttpRoute = {
   readonly method: HttpMethod;
   readonly path: string;
   readonly handler: HttpRouteHandler;
-  /** When omitted: `/health` and `/realtime` are public; all other routes require JWT. */
+  /** When omitted: `/health`, `/realtime`, and `/metrics/qoe` are public; all other routes require JWT. */
   readonly auth?: HttpRouteAuth;
 };
 

@@ -11,5 +11,7 @@ export type QoeEventRecord = {
   readonly streamErrorsCount: number | null;
   readonly appVersion: string | null;
   readonly deviceModel: string | null;
+  /** Client network label (wifi, ethernet, cellular, …). Never an IP or account id. */
+  readonly network: string | null;
   readonly receivedAt: Date;
 };

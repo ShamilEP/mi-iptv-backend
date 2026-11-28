@@ -33,6 +33,52 @@
         }
       }
     },
+    "/metrics/qoe": {
+      "get": {
+        "operationId": "scrapeQoeMetrics",
+        "summary": "Scrape aggregated QoE metrics for Grafana",
+        "description": "Prometheus text exposition of anonymous QoE aggregates (BE-091 / NFR-008 / Infra §4.2). Gauges are P50/P95 time-to-first-frame and rebuffer duration by app version, device, and network, plus stream error rate per source provider. Hourly series use a hour label. No session or account identifiers. Public like /health so Prometheus can scrape it; restrict at the load balancer when the API is internet-facing.",
+        "tags": [
+          "diagnostics"
+        ],
+        "parameters": [
+          {
+            "name": "windowHours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 168,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prometheus text exposition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "# TYPE mi_iptv_qoe_ttff_ms gauge\nmi_iptv_qoe_ttff_ms{quantile=\"0.5\",app_version=\"1.2.0\",device=\"Shield\",network=\"wifi\"} 1200\n"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid windowHours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "operationId": "register",
@@ -5081,6 +5127,10 @@
           },
           "deviceModel": {
             "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "description": "Client network label (wifi, ethernet, cellular). Not an IP address."
           },
           "events": {
             "type": "array",

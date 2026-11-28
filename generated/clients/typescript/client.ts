@@ -43,6 +43,13 @@ export class MiIptvApiClient {
     return this.request("GET", `/health`, { auth: false });
   }
 
+  /** Scrape aggregated QoE metrics for Grafana */
+  scrapeQoeMetrics(query: {
+  readonly "windowHours"?: number;
+} = {}): Promise<void> {
+    return this.request("GET", this.buildPath(`/metrics/qoe`, query), { auth: false });
+  }
+
   /** Create an account and issue a device-bound session */
   register(body: Types.RegisterRequest): Promise<Types.LoginResponse> {
     return this.request("POST", `/api/v1/auth/register`, { body, auth: false });

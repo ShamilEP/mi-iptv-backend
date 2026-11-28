@@ -110,6 +110,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { createAccountRoutes } from './presentation/http/routes/account-routes.js';
 import { createAuthRoutes } from './presentation/http/routes/auth-routes.js';
+import { AggregateQoeMetrics } from './application/diagnostics/aggregate-qoe-metrics.js';
 import { IngestQoeEvents } from './application/diagnostics/ingest-qoe-events.js';
 import { InMemoryQoeEventRepository } from './infrastructure/persistence/in-memory-qoe-event-repository.js';
 import { createDevicesRoutes } from './presentation/http/routes/devices-routes.js';
@@ -585,10 +586,14 @@ async function bootstrap(): Promise<void> {
     httpServer.register(route);
   }
 
-  // BE-090: anonymous QoE batch ingest (in-memory until telemetry.qoe_events).
+  // BE-090/091: anonymous QoE ingest + dashboard aggregates (in-memory).
   const qoeEventRepository = new InMemoryQoeEventRepository();
   const ingestQoeEvents = new IngestQoeEvents(qoeEventRepository);
-  for (const route of createDiagnosticsRoutes({ ingestQoeEvents })) {
+  const aggregateQoeMetrics = new AggregateQoeMetrics(qoeEventRepository);
+  for (const route of createDiagnosticsRoutes({
+    ingestQoeEvents,
+    aggregateQoeMetrics,
+  })) {
     httpServer.register(route);
   }
 
@@ -646,6 +651,7 @@ async function bootstrap(): Promise<void> {
     syncStateReady: Boolean(getSyncState),
     qoeIngestReady: Boolean(ingestQoeEvents),
     qoeIngestPersistence: 'in-memory',
+    qoeAggregateReady: Boolean(aggregateQoeMetrics),
     realtimeGatewayReady: Boolean(realtimeGateway),
     realtimePubSubFanOutReady: Boolean(fanOutDeviceCommand),
     sendToTvReady: Boolean(sendToTv),
