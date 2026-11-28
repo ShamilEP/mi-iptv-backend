@@ -3,6 +3,7 @@ import { createServer } from 'node:net';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { AggregateQoeMetrics } from '../../src/application/diagnostics/aggregate-qoe-metrics.js';
+import { GetNetworkDiagnostics } from '../../src/application/diagnostics/get-network-diagnostics.js';
 import { IngestQoeEvents } from '../../src/application/diagnostics/ingest-qoe-events.js';
 import { isAllowedPublicApiPath } from '../../src/domain/api/api-versioning.js';
 import { DomainError } from '../../src/domain/shared/domain-error.js';
@@ -190,6 +191,7 @@ describe('QoE aggregation (BE-091)', () => {
       aggregateQoeMetrics: new AggregateQoeMetrics(
         new InMemoryQoeEventRepository(),
       ),
+      getNetworkDiagnostics: new GetNetworkDiagnostics(),
     });
     const route = routes.find((entry) => entry.path === '/metrics/qoe');
     assert.ok(route);
@@ -236,6 +238,7 @@ describe('QoE aggregation (BE-091)', () => {
     const routes = createDiagnosticsRoutes({
       ingestQoeEvents: ingest,
       aggregateQoeMetrics: new AggregateQoeMetrics(repository),
+      getNetworkDiagnostics: new GetNetworkDiagnostics(),
     });
     const route = routes.find((entry) => entry.path === '/metrics/qoe');
     assert.ok(route);

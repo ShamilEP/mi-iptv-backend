@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { AggregateQoeMetrics } from '../../src/application/diagnostics/aggregate-qoe-metrics.js';
+import { GetNetworkDiagnostics } from '../../src/application/diagnostics/get-network-diagnostics.js';
 import { IngestQoeEvents } from '../../src/application/diagnostics/ingest-qoe-events.js';
 import { DomainError } from '../../src/domain/shared/domain-error.js';
 import { QOE_BATCH_MAX_EVENTS } from '../../src/domain/telemetry/qoe-batch.js';
@@ -118,6 +119,7 @@ describe('IngestQoeEvents (BE-090)', () => {
     const routes = createDiagnosticsRoutes({
       ingestQoeEvents: api.ingest,
       aggregateQoeMetrics: new AggregateQoeMetrics(api.repository),
+      getNetworkDiagnostics: new GetNetworkDiagnostics(),
     });
     const route = routes.find(
       (entry) =>

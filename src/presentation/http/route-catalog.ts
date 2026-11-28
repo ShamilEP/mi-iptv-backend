@@ -212,6 +212,11 @@ export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = [
     operationId: 'acceptBatchedSyncEvents',
   },
   {
+    method: 'GET',
+    path: '/api/v1/diagnostics/network',
+    operationId: 'networkDiagnostics',
+  },
+  {
     method: 'POST',
     path: '/api/v1/diagnostics/qoe',
     operationId: 'ingestQoeEvents',

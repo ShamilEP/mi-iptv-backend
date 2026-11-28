@@ -11,7 +11,9 @@ description: >-
 
 ## Prerequisites
 
-- Tracker path: `task-tracker/MiIPTV_Project_Task_Tracker.xlsx` (gitignored, local).
+- **Canonical tracker (OneDrive):** `C:\Users\shami\OneDrive\Documents\Projects\Mi IPTV\MiIPTV_Project_Task_Tracker.xlsx`
+- Local gitignored mirror: `task-tracker/MiIPTV_Project_Task_Tracker.xlsx` (refresh after shared writes / sync).
+- Prefer reading/writing the OneDrive path. After status changes, copy OneDrive → local mirror (or run the Flutter repo `tool/task_tracker/cli.py sync-shared` to merge both repos into OneDrive).
 - CLI (Windows):
 
 ```bash
