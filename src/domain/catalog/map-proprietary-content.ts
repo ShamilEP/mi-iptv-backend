@@ -24,6 +24,7 @@ export function mapProprietaryCatalog(
         poster: channel.logoUrl,
         providerItemId: channel.id,
         protocolHint: channel.protocol,
+        group: channel.group,
         source: source(ref, channel.streamUrl),
       }),
     );

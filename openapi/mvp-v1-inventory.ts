@@ -11,7 +11,12 @@ export type MvpOperation = {
 };
 
 export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
-  { method: 'GET', path: '/health', operationId: 'getHealth', implemented: true },
+  {
+    method: 'GET',
+    path: '/health',
+    operationId: 'getHealth',
+    implemented: true,
+  },
   {
     method: 'GET',
     path: '/metrics/qoe',
@@ -19,10 +24,30 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     implemented: true,
   },
 
-  { method: 'POST', path: '/api/v1/auth/register', operationId: 'register', implemented: true },
-  { method: 'POST', path: '/api/v1/auth/login', operationId: 'login', implemented: true },
-  { method: 'POST', path: '/api/v1/auth/refresh', operationId: 'refresh', implemented: true },
-  { method: 'POST', path: '/api/v1/auth/logout', operationId: 'logout', implemented: true },
+  {
+    method: 'POST',
+    path: '/api/v1/auth/register',
+    operationId: 'register',
+    implemented: true,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/auth/login',
+    operationId: 'login',
+    implemented: true,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/auth/refresh',
+    operationId: 'refresh',
+    implemented: true,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/auth/logout',
+    operationId: 'logout',
+    implemented: true,
+  },
   {
     method: 'POST',
     path: '/api/v1/auth/reset-password',
@@ -42,12 +67,37 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     operationId: 'exportAccountData',
     implemented: true,
   },
-  { method: 'DELETE', path: '/api/v1/account', operationId: 'deleteAccount', implemented: true },
+  {
+    method: 'DELETE',
+    path: '/api/v1/account',
+    operationId: 'deleteAccount',
+    implemented: true,
+  },
 
-  { method: 'GET', path: '/api/v1/profiles', operationId: 'listProfiles', implemented: true },
-  { method: 'POST', path: '/api/v1/profiles', operationId: 'createProfile', implemented: true },
-  { method: 'GET', path: '/api/v1/profiles/{id}', operationId: 'getProfile', implemented: true },
-  { method: 'PATCH', path: '/api/v1/profiles/{id}', operationId: 'updateProfile', implemented: true },
+  {
+    method: 'GET',
+    path: '/api/v1/profiles',
+    operationId: 'listProfiles',
+    implemented: true,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/profiles',
+    operationId: 'createProfile',
+    implemented: true,
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/profiles/{id}',
+    operationId: 'getProfile',
+    implemented: true,
+  },
+  {
+    method: 'PATCH',
+    path: '/api/v1/profiles/{id}',
+    operationId: 'updateProfile',
+    implemented: true,
+  },
   {
     method: 'DELETE',
     path: '/api/v1/profiles/{id}',
@@ -103,10 +153,30 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     implemented: true,
   },
 
-  { method: 'GET', path: '/api/v1/sources', operationId: 'listSources', implemented: true },
-  { method: 'POST', path: '/api/v1/sources', operationId: 'createSource', implemented: true },
-  { method: 'PATCH', path: '/api/v1/sources/{id}', operationId: 'updateSource', implemented: true },
-  { method: 'DELETE', path: '/api/v1/sources/{id}', operationId: 'deleteSource', implemented: true },
+  {
+    method: 'GET',
+    path: '/api/v1/sources',
+    operationId: 'listSources',
+    implemented: true,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/sources',
+    operationId: 'createSource',
+    implemented: true,
+  },
+  {
+    method: 'PATCH',
+    path: '/api/v1/sources/{id}',
+    operationId: 'updateSource',
+    implemented: true,
+  },
+  {
+    method: 'DELETE',
+    path: '/api/v1/sources/{id}',
+    operationId: 'deleteSource',
+    implemented: true,
+  },
   {
     method: 'POST',
     path: '/api/v1/sources/{id}/test',
@@ -118,7 +188,7 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     method: 'GET',
     path: '/api/v1/catalog/channels',
     operationId: 'listCatalogChannels',
-    implemented: false,
+    implemented: true,
   },
   {
     method: 'GET',
@@ -188,7 +258,12 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     implemented: true,
   },
 
-  { method: 'GET', path: '/api/v1/devices', operationId: 'listDevices', implemented: true },
+  {
+    method: 'GET',
+    path: '/api/v1/devices',
+    operationId: 'listDevices',
+    implemented: true,
+  },
   {
     method: 'POST',
     path: '/api/v1/devices/register',
@@ -201,7 +276,12 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     operationId: 'notifyCompanionStatus',
     implemented: true,
   },
-  { method: 'DELETE', path: '/api/v1/devices/{id}', operationId: 'unlinkDevice', implemented: true },
+  {
+    method: 'DELETE',
+    path: '/api/v1/devices/{id}',
+    operationId: 'unlinkDevice',
+    implemented: true,
+  },
   {
     method: 'POST',
     path: '/api/v1/devices/{id}/heartbeat',

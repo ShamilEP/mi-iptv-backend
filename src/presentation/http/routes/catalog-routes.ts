@@ -1,0 +1,77 @@
+import { DomainError } from '../../../domain/shared/domain-error.js';
+import type { ListCatalogChannels } from '../../../application/catalog/list-catalog-channels.js';
+import type {
+  HttpRequest,
+  HttpResponse,
+  HttpRoute,
+} from '../../../application/ports/http-server.js';
+
+const JSON_HEADERS = {
+  'content-type': 'application/json; charset=utf-8',
+} as const;
+
+export function createCatalogRoutes(deps: {
+  readonly listCatalogChannels: ListCatalogChannels;
+}): readonly HttpRoute[] {
+  return [
+    {
+      method: 'GET',
+      path: '/api/v1/catalog/channels',
+      handler: (request) =>
+        handleListChannels(request, deps.listCatalogChannels),
+    },
+  ];
+}
+
+async function handleListChannels(
+  request: HttpRequest,
+  listCatalogChannels: ListCatalogChannels,
+): Promise<HttpResponse> {
+  const accountId = requireAccountId(request);
+  if (typeof accountId !== 'string') {
+    return accountId;
+  }
+  try {
+    const page = await listCatalogChannels.execute({
+      accountId,
+      group: request.query?.group,
+      language: request.query?.language,
+      country: request.query?.country,
+      cursor: request.query?.cursor,
+      limit: request.query?.limit,
+    });
+    return { statusCode: 200, headers: JSON_HEADERS, body: page };
+  } catch (error: unknown) {
+    return mapDomainError(error);
+  }
+}
+
+function requireAccountId(request: HttpRequest): string | HttpResponse {
+  if (request.accountId === undefined || request.accountId === null) {
+    return {
+      statusCode: 401,
+      headers: JSON_HEADERS,
+      body: {
+        error: 'Bearer access token required',
+        code: 'AUTH_ACCESS_INVALID',
+      },
+    };
+  }
+  return request.accountId;
+}
+
+function mapDomainError(error: unknown): HttpResponse {
+  if (error instanceof DomainError) {
+    const statusCode =
+      error.code === 'CATALOG_ACCOUNT_REQUIRED' ||
+      error.code === 'AUTH_ACCESS_INVALID'
+        ? 401
+        : 400;
+    return {
+      statusCode,
+      headers: JSON_HEADERS,
+      body: { error: error.message, code: error.code },
+    };
+  }
+  throw error;
+}
