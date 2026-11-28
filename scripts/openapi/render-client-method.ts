@@ -109,6 +109,7 @@ function firstSuccessSchema(
 function isPublicOperation(operationId: string): boolean {
   return (
     operationId === 'getHealth' ||
+    operationId === 'scrapeQoeMetrics' ||
     operationId === 'register' ||
     operationId === 'login' ||
     operationId === 'refresh' ||

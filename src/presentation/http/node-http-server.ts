@@ -200,17 +200,11 @@ export class NodeHttpServer implements HttpServer {
         path: url.pathname,
         statusCode: response.statusCode,
       });
-      this.write(
-        res,
-        response.statusCode,
-        response.body,
-        traceId,
-        {
-          'content-type': 'application/json; charset=utf-8',
-          ...(rateLimitHeaders ?? {}),
-          ...(response.headers ?? {}),
-        },
-      );
+      this.write(res, response.statusCode, response.body, traceId, {
+        'content-type': 'application/json; charset=utf-8',
+        ...(rateLimitHeaders ?? {}),
+        ...(response.headers ?? {}),
+      });
     } catch (error: unknown) {
       requestLogger?.error('HTTP request failed', {
         method,
@@ -239,7 +233,13 @@ export class NodeHttpServer implements HttpServer {
       'content-type': 'application/json; charset=utf-8',
     },
   ): void {
-    const payload = body === undefined ? '' : JSON.stringify(body);
+    const contentType = headers['content-type'] ?? '';
+    const payload =
+      body === undefined
+        ? ''
+        : typeof body === 'string' && contentType.startsWith('text/plain')
+          ? body
+          : JSON.stringify(body);
     res.writeHead(statusCode, { ...headers, 'x-trace-id': traceId });
     res.end(payload);
   }

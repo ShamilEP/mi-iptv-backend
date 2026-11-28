@@ -115,7 +115,11 @@ export function resolveRouteAuth(route: HttpRoute): HttpRouteAuth {
   if (route.auth !== undefined) {
     return route.auth;
   }
-  if (route.path === '/health' || route.path === '/realtime') {
+  if (
+    route.path === '/health' ||
+    route.path === '/realtime' ||
+    route.path === '/metrics/qoe'
+  ) {
     return 'public';
   }
   return 'required';

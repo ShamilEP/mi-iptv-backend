@@ -506,6 +506,7 @@ export type IngestQoeRequest = {
   readonly "telemetryOptIn"?: boolean;
   readonly "appVersion"?: string;
   readonly "deviceModel"?: string;
+  readonly "network"?: string;
   readonly "events": ReadonlyArray<QoeEvent>;
 };
 

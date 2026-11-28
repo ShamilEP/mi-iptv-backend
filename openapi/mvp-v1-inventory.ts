@@ -12,6 +12,12 @@ export type MvpOperation = {
 
 export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
   { method: 'GET', path: '/health', operationId: 'getHealth', implemented: true },
+  {
+    method: 'GET',
+    path: '/metrics/qoe',
+    operationId: 'scrapeQoeMetrics',
+    implemented: true,
+  },
 
   { method: 'POST', path: '/api/v1/auth/register', operationId: 'register', implemented: true },
   { method: 'POST', path: '/api/v1/auth/login', operationId: 'login', implemented: true },

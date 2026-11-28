@@ -24,6 +24,7 @@ errors by source provider — with anonymous session ids only.
 | `telemetryOptIn` | no | default `true`; `false` → no-op `{ accepted: 0, skippedOptOut: true }` |
 | `appVersion` | no | batch-level |
 | `deviceModel` | no | batch-level |
+| `network` | no | batch-level label (`wifi`, `ethernet`, `cellular`, …); not an IP |
 
 ### `QoeEvent`
 
@@ -49,6 +50,6 @@ Sprint 0: `InMemoryQoeEventRepository`. Postgres `telemetry.qoe_events` adapter 
 
 ## Out of scope
 
-- Hourly rollup / Grafana (BE-091)
+- Hourly rollup / Grafana scrape (implemented in BE-091: `GET /metrics/qoe`)
 - Telemetry opt-out preference sync surface beyond request flag (BE-093)
 - `GET /diagnostics/network` (BE-092)

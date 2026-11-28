@@ -17,6 +17,11 @@ export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = [
     operationId: 'getHealth',
   },
   {
+    method: 'GET',
+    path: '/metrics/qoe',
+    operationId: 'scrapeQoeMetrics',
+  },
+  {
     method: 'POST',
     path: '/api/v1/auth/register',
     operationId: 'register',

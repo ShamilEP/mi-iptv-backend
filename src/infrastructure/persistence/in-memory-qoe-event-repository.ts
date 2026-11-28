@@ -13,6 +13,11 @@ export class InMemoryQoeEventRepository implements QoeEventRepository {
     return records.length;
   }
 
+  async listSince(since: Date): Promise<readonly QoeEventRecord[]> {
+    const cutoff = since.getTime();
+    return this.rows.filter((row) => row.receivedAt.getTime() >= cutoff);
+  }
+
   /** Test helper — never expose via HTTP. */
   listAll(): readonly QoeEventRecord[] {
     return [...this.rows];

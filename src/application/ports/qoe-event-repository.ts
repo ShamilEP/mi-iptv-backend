@@ -6,4 +6,6 @@ import type { QoeEventRecord } from '../../domain/telemetry/qoe-event.js';
  */
 export interface QoeEventRepository {
   insertMany(records: readonly QoeEventRecord[]): Promise<number>;
+  /** Samples with `receivedAt >= since`. Must not add account identifiers. */
+  listSince(since: Date): Promise<readonly QoeEventRecord[]>;
 }

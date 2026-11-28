@@ -22,6 +22,7 @@ const REQUEST_KEYS = new Set([
   'telemetryOptIn',
   'appVersion',
   'deviceModel',
+  'network',
   'events',
 ]);
 
@@ -125,12 +126,14 @@ export async function handleIngestQoeEvents(
     const telemetryOptIn = optionalBoolean(body.telemetryOptIn);
     const appVersion = optionalString(body.appVersion);
     const deviceModel = optionalString(body.deviceModel);
+    const network = optionalString(body.network);
     const result = await ingestQoeEvents.execute({
       anonymousSessionId,
       events,
       ...(telemetryOptIn !== undefined ? { telemetryOptIn } : {}),
       ...(appVersion !== undefined ? { appVersion } : {}),
       ...(deviceModel !== undefined ? { deviceModel } : {}),
+      ...(network !== undefined ? { network } : {}),
     });
 
     return {

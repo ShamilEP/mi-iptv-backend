@@ -20,6 +20,7 @@ export type IngestQoeEventsInput = {
   readonly telemetryOptIn?: boolean;
   readonly appVersion?: string | null;
   readonly deviceModel?: string | null;
+  readonly network?: string | null;
   readonly events: readonly IngestQoeEventInput[];
 };
 
@@ -46,6 +47,7 @@ export class IngestQoeEvents {
     );
     const appVersion = normalizeOptionalText(input.appVersion);
     const deviceModel = normalizeOptionalText(input.deviceModel);
+    const network = normalizeOptionalText(input.network);
     const receivedAt = new Date();
 
     const records: QoeEventRecord[] = input.events.map((event) => ({
@@ -60,17 +62,14 @@ export class IngestQoeEvents {
           'rebufferEventsCount',
         ) ?? null,
       rebufferDurationMs:
-        assertNonNegativeInt(
-          event.rebufferDurationMs,
-          'rebufferDurationMs',
-        ) ?? null,
+        assertNonNegativeInt(event.rebufferDurationMs, 'rebufferDurationMs') ??
+        null,
       streamErrorsCount:
-        assertNonNegativeInt(
-          event.streamErrorsCount,
-          'streamErrorsCount',
-        ) ?? null,
+        assertNonNegativeInt(event.streamErrorsCount, 'streamErrorsCount') ??
+        null,
       appVersion,
       deviceModel,
+      network,
       receivedAt,
     }));
 

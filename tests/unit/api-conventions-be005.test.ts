@@ -54,7 +54,8 @@ describe('BE-005 API conventions', () => {
     assert.throws(
       () => parsePaginationQuery({ limit: 0 }, CATALOG_PAGINATION),
       (error: unknown) =>
-        error instanceof DomainError && error.code === 'PAGINATION_LIMIT_INVALID',
+        error instanceof DomainError &&
+        error.code === 'PAGINATION_LIMIT_INVALID',
     );
   });
 
@@ -70,6 +71,7 @@ describe('BE-005 API conventions', () => {
     assert.equal(isApiV1Path('/api/v1/auth/login'), true);
     assert.equal(isUnversionedPublicPath('/health'), true);
     assert.equal(isUnversionedPublicPath('/realtime'), true);
+    assert.equal(isUnversionedPublicPath('/metrics/qoe'), true);
     assert.equal(isAllowedPublicApiPath('/api/v1/sources'), true);
     assert.equal(isAllowedPublicApiPath('/v1/sources'), false);
   });
@@ -78,7 +80,10 @@ describe('BE-005 API conventions', () => {
     const fixed = new Date('2026-11-16T22:00:00.000Z');
     assert.equal(serverNowUtc(() => fixed).toISOString(), fixed.toISOString());
     assert.equal(toServerTimestamp(fixed), '2026-11-16T22:00:00.000Z');
-    assert.equal(serverTimestampNow(() => fixed), '2026-11-16T22:00:00.000Z');
+    assert.equal(
+      serverTimestampNow(() => fixed),
+      '2026-11-16T22:00:00.000Z',
+    );
   });
 
   it('propagates or generates x-trace-id', () => {
