@@ -14,6 +14,11 @@ import type { SyncResolvedBy } from '../../domain/sync/sync-types.js';
 import type { FavoriteSyncRepository } from '../ports/favorite-sync-repository.js';
 import type { ProfileRepository } from '../ports/profile-repository.js';
 import { requireOwnedProfile } from '../profiles/require-owned-profile.js';
+import type { NotifySyncStateChanged } from './notify-sync-state-changed.js';
+import {
+  notifySyncPeers,
+  type SyncPeerNotifyOptions,
+} from './sync-peer-notify.js';
 
 export type SetFavoriteInput = {
   readonly accountId: string;
@@ -36,6 +41,8 @@ export type SetFavoriteResult = {
   readonly resolvedBy: SyncResolvedBy;
   readonly changeSeq: number | null;
   readonly conflict: SyncConflictReport | null;
+  /** True only when this call allocated a new delta row (not a replay). */
+  readonly deltaPublished: boolean;
 };
 
 /**
@@ -45,18 +52,18 @@ export class SetFavorite {
   constructor(
     private readonly repository: FavoriteSyncRepository,
     private readonly profiles: ProfileRepository,
+    private readonly notifyStateChanged: NotifySyncStateChanged | null = null,
   ) {}
 
-  async execute(input: SetFavoriteInput): Promise<SetFavoriteResult> {
+  async execute(
+    input: SetFavoriteInput,
+    options?: SyncPeerNotifyOptions,
+  ): Promise<SetFavoriteResult> {
     assertNonEmpty(input.accountId, 'accountId');
     assertNonEmpty(input.profileId, 'profileId');
     assertNonEmpty(input.deviceId, 'deviceId');
     assertNonEmpty(input.itemId, 'itemId');
-    await requireOwnedProfile(
-      this.profiles,
-      input.accountId,
-      input.profileId,
-    );
+    await requireOwnedProfile(this.profiles, input.accountId, input.profileId);
 
     if (!isFavoriteAction(input.action)) {
       throw new DomainError(
@@ -104,6 +111,7 @@ export class SetFavorite {
           priorEvent.operation,
           priorEvent.resolvedBy,
         ),
+        deltaPublished: false,
       };
     }
 
@@ -123,6 +131,16 @@ export class SetFavorite {
       serverNow,
     });
 
+    if (applied.changeSeq !== null) {
+      await notifySyncPeers(this.notifyStateChanged, options, {
+        accountId: input.accountId,
+        originDeviceId: input.deviceId,
+        profileId: input.profileId,
+        changeSeq: applied.changeSeq,
+        entities: ['favorite'],
+      });
+    }
+
     return {
       status: 'OK',
       accepted: true,
@@ -135,11 +153,14 @@ export class SetFavorite {
         applied.syncLog.operation,
         applied.syncLog.resolvedBy,
       ),
+      deltaPublished: applied.changeSeq !== null,
     };
   }
 }
 
-function parseOptionalType(value: string | null | undefined): FavoriteType | null {
+function parseOptionalType(
+  value: string | null | undefined,
+): FavoriteType | null {
   if (value === undefined || value === null || value.trim() === '') {
     return null;
   }

@@ -22,3 +22,4 @@ Soft-deletes appear as `deleted: true` (tombstones).
 
 - Product DoD wording said “since a timestamp”; ADR-005 froze **change_seq** cursor instead.
 - Shared `AccountSyncClock` allocates seqs across playback / favorites / sources for in-memory parity with `app.next_change_seq`.
+- BE-068 publishes `state_changed` on peer `dev:{deviceId}` channels after a new delta so connected devices pull this endpoint promptly (`068-notify-state-changes.md`).

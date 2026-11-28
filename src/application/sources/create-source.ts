@@ -5,6 +5,8 @@ import { isMutableSourceKind } from '../../domain/sources/user-source.js';
 import type { AccountSyncClock } from '../ports/account-sync-clock.js';
 import type { SourceCredentialCipher } from '../ports/source-credential-cipher.js';
 import type { SourceRepository } from '../ports/source-repository.js';
+import type { NotifySyncStateChanged } from '../sync/notify-sync-state-changed.js';
+import { notifySourceStateChange } from '../sync/sync-peer-notify.js';
 import {
   toSourcePublicView,
   type SourcePublicView,
@@ -22,6 +24,8 @@ export type CreateSourceInput = {
     readonly token?: string;
   };
   readonly priority?: number;
+  /** Acting device; peers are notified and this device is excluded (BE-068). */
+  readonly deviceId?: string;
 };
 
 export class CreateSource {
@@ -32,6 +36,7 @@ export class CreateSource {
     private readonly syncClock: AccountSyncClock,
     /** SEC-033 / BE-041: reject SSRF targets before persist. */
     private readonly validateSourceUrl: ValidateSourceUrl,
+    private readonly notifyStateChanged: NotifySyncStateChanged | null = null,
   ) {}
 
   async execute(input: CreateSourceInput): Promise<SourcePublicView> {
@@ -80,6 +85,11 @@ export class CreateSource {
       statusReason: null,
       itemCount: null,
       lastIngestedAt: null,
+      changeSeq,
+    });
+    await notifySourceStateChange(this.notifyStateChanged, {
+      accountId: input.accountId,
+      deviceId: input.deviceId,
       changeSeq,
     });
     return toSourcePublicView(created);

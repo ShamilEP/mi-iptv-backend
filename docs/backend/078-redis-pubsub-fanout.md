@@ -30,3 +30,4 @@ No sticky routing table is required: Redis delivers to all subscribers; non-hold
 
 - **BE-080** — `POST .../send-to-tv` uses `FanOutDeviceCommand` when presence shows online
 - **BE-081** — push fallback when `subscriberCount === 0` / no presence
+- **BE-068** — `state_changed` hints use the same `dev:{deviceId}` fan-out (`068-notify-state-changes.md`)
