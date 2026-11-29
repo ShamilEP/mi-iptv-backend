@@ -1,5 +1,7 @@
 /**
  * JSON text-frame protocol for authenticated WSS `/realtime` (BE-077).
+ * Remote-control `event` payloads (`kind: command|ack|nack`) are defined in
+ * `remote-command.ts` (BE-079 / TV-016).
  */
 
 export type RealtimeHelloMessage = {
