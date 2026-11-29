@@ -46,6 +46,10 @@ import { ApiRateLimitGuard } from './application/gateway/api-rate-limit-guard.js
 import { GetHealthStatus } from './application/health/get-health-status.js';
 import type { JwtSigningKeyStore } from './application/ports/jwt-signing-key-store.js';
 import { AuthenticateRealtimeHandshake } from './application/realtime/authenticate-realtime-handshake.js';
+import { FanOutDeviceCommand } from './application/realtime/fan-out-device-command.js';
+import { RemoteCommandRateLimitGuard } from './application/realtime/remote-command-rate-limit-guard.js';
+import { RouteRemoteCommand } from './application/realtime/route-remote-command.js';
+import { RouteRemoteCommandAck } from './application/realtime/route-remote-command-ack.js';
 import { CreateSource } from './application/sources/create-source.js';
 import { DeleteSource } from './application/sources/delete-source.js';
 import { FetchSourceUrlSafely } from './application/sources/fetch-source-url-safely.js';
@@ -103,11 +107,11 @@ import { InMemorySourceRepository } from './infrastructure/persistence/in-memory
 import { InMemorySettingsSyncRepository } from './infrastructure/persistence/in-memory-settings-sync-repository.js';
 import { InMemoryWatchHistoryRepository } from './infrastructure/persistence/in-memory-watch-history-repository.js';
 import { InMemoryPushNotifier } from './infrastructure/push/in-memory-push-notifier.js';
-import { FanOutDeviceCommand } from './application/realtime/fan-out-device-command.js';
 import { InMemoryDeviceSocketPresence } from './infrastructure/realtime/in-memory-device-socket-presence.js';
 import { InMemoryRealtimeSessionStore } from './infrastructure/realtime/in-memory-realtime-session-store.js';
 import { RedisDeviceSocketPresence } from './infrastructure/realtime/redis-device-socket-presence.js';
 import { RedisRealtimeDeviceBus } from './infrastructure/realtime/redis-realtime-device-bus.js';
+import { RedisRemoteCommandPendingStore } from './infrastructure/realtime/redis-remote-command-pending-store.js';
 import { EnvJwtSigningKeyStore } from './infrastructure/secrets/env-jwt-signing-key-store.js';
 import { EnvSecretStore } from './infrastructure/secrets/env-secret-store.js';
 import { StaticCredentialEncryptionKeyCatalog } from './infrastructure/secrets/static-credential-encryption-key-catalog.js';
@@ -358,6 +362,24 @@ async function bootstrap(): Promise<void> {
     fanOutDeviceCommand,
     pushNotifier,
   );
+  // BE-079: remote-command schema validate + rate-limit + ack routing.
+  // Pending map on session Redis (ioredis or in-memory) so TV acks cross nodes.
+  const remoteCommandPendingStore = new RedisRemoteCommandPendingStore(
+    sessionRedis,
+  );
+  const remoteCommandRateLimitGuard = new RemoteCommandRateLimitGuard(
+    sessionRedis,
+  );
+  const routeRemoteCommand = new RouteRemoteCommand(
+    deviceRepository,
+    fanOutDeviceCommand,
+    remoteCommandRateLimitGuard,
+    remoteCommandPendingStore,
+  );
+  const routeRemoteCommandAck = new RouteRemoteCommandAck(
+    remoteCommandPendingStore,
+    fanOutDeviceCommand,
+  );
   const realtimeSessionStore = new InMemoryRealtimeSessionStore();
   const realtimeGateway = new NodeRealtimeGateway({
     authenticate: authenticateRealtimeHandshake,
@@ -367,6 +389,8 @@ async function bootstrap(): Promise<void> {
     config: realtimeConfig,
     flushPendingCommands: flushPendingDeviceCommands,
     announcePresence: announceDevicePresence,
+    routeRemoteCommand,
+    routeRemoteCommandAck,
     logger,
   });
 

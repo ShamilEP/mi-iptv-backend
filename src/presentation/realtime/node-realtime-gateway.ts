@@ -6,12 +6,18 @@ import type { AnnounceDevicePresence } from '../../application/devices/announce-
 import type { FlushPendingDeviceCommands } from '../../application/devices/flush-pending-device-commands.js';
 import type { AuthenticateRealtimeHandshake } from '../../application/realtime/authenticate-realtime-handshake.js';
 import { RealtimeConnectionRegistry } from '../../application/realtime/realtime-connection-registry.js';
+import type { RouteRemoteCommand } from '../../application/realtime/route-remote-command.js';
+import type { RouteRemoteCommandAck } from '../../application/realtime/route-remote-command-ack.js';
 import type { DeviceSocketPresence } from '../../application/ports/device-socket-presence.js';
 import type { Logger } from '../../application/ports/logger.js';
 import type { RealtimeDeviceBus } from '../../application/ports/realtime-device-bus.js';
 import type { RealtimeSessionStore } from '../../application/ports/realtime-session-store.js';
 import type { RealtimeGatewayConfig } from '../../config/realtime.js';
 import { toServerTimestamp } from '../../domain/api/server-clock.js';
+import {
+  REMOTE_COMMAND_ACK_KIND,
+  REMOTE_COMMAND_KIND,
+} from '../../domain/realtime/remote-command.js';
 import {
   deviceChannel,
   type RealtimeHelloMessage,
@@ -45,6 +51,10 @@ export class NodeRealtimeGateway {
       readonly flushPendingCommands?: FlushPendingDeviceCommands;
       /** Optional: announce online/offline to account peers (BE-076). */
       readonly announcePresence?: AnnounceDevicePresence;
+      /** Optional: validate / rate-limit / route companion remote commands (BE-079). */
+      readonly routeRemoteCommand?: RouteRemoteCommand;
+      /** Optional: route TV execution acks back to the companion (BE-079). */
+      readonly routeRemoteCommandAck?: RouteRemoteCommandAck;
       readonly logger?: Logger;
     },
   ) {
@@ -285,17 +295,63 @@ export class NodeRealtimeGateway {
       if (message.channel !== expected) {
         return;
       }
+      const payload =
+        message.payload !== null &&
+        typeof message.payload === 'object' &&
+        !Array.isArray(message.payload)
+          ? (message.payload as Record<string, unknown>)
+          : {};
+
+      const kind = payload['kind'];
+      if (
+        kind === REMOTE_COMMAND_KIND &&
+        this.deps.routeRemoteCommand !== undefined
+      ) {
+        await this.handleRemoteCommand(accountId, deviceId, payload);
+        return;
+      }
+      if (
+        kind === REMOTE_COMMAND_ACK_KIND &&
+        this.deps.routeRemoteCommandAck !== undefined
+      ) {
+        await this.deps.routeRemoteCommandAck.execute({
+          accountId,
+          deviceId,
+          rawPayload: payload,
+        });
+        return;
+      }
+
       const body = JSON.stringify({
         type: 'event',
         channel: expected,
-        payload:
-          message.payload !== null &&
-          typeof message.payload === 'object' &&
-          !Array.isArray(message.payload)
-            ? message.payload
-            : {},
+        payload,
       });
       await this.deps.bus.publish(deviceId, body);
+    }
+  }
+
+  private async handleRemoteCommand(
+    accountId: string,
+    senderDeviceId: string,
+    payload: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    const route = this.deps.routeRemoteCommand;
+    if (route === undefined) {
+      return;
+    }
+    const result = await route.execute({
+      accountId,
+      senderDeviceId,
+      rawPayload: payload,
+    });
+    if (result.outcome === 'rejected') {
+      const nackBody = JSON.stringify({
+        type: 'event',
+        channel: deviceChannel(senderDeviceId),
+        payload: result.nackPayload,
+      });
+      await this.deps.bus.publish(senderDeviceId, nackBody);
     }
   }
 
