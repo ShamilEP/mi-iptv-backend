@@ -119,6 +119,11 @@ export class MiIptvApiClient {
     return this.request("POST", `/api/v1/sources/${encodeURIComponent(id)}/test`);
   }
 
+  /** Refresh catalog for an IPTV source */
+  refreshSourceCatalog(id: string, body: Types.RefreshSourceCatalogRequest): Promise<Types.RefreshSourceCatalogResult> {
+    return this.request("POST", `/api/v1/sources/${encodeURIComponent(id)}/refresh`, { body });
+  }
+
   /** List linked devices for the account */
   listDevices(): Promise<{
   readonly "items": ReadonlyArray<Types.DevicePublic>;

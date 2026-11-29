@@ -17,9 +17,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "status"
-                  ],
+                  "required": ["status"],
                   "properties": {
                     "status": {
                       "type": "string",
@@ -38,9 +36,7 @@
         "operationId": "scrapeQoeMetrics",
         "summary": "Scrape aggregated QoE metrics for Grafana",
         "description": "Prometheus text exposition of anonymous QoE aggregates (BE-091 / NFR-008 / Infra §4.2). Gauges are P50/P95 time-to-first-frame and rebuffer duration by app version, device, and network, plus stream error rate per source provider. Hourly series use a hour label. No session or account identifiers. Public like /health so Prometheus can scrape it; restrict at the load balancer when the API is internet-facing.",
-        "tags": [
-          "diagnostics"
-        ],
+        "tags": ["diagnostics"],
         "parameters": [
           {
             "name": "windowHours",
@@ -467,9 +463,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "items"
-                  ],
+                  "required": ["items"],
                   "properties": {
                     "items": {
                       "type": "array",
@@ -586,9 +580,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "items"
-                  ],
+                  "required": ["items"],
                   "properties": {
                     "items": {
                       "type": "array",
@@ -767,6 +759,65 @@
         }
       }
     },
+    "/api/v1/sources/{id}/refresh": {
+      "post": {
+        "operationId": "refreshSourceCatalog",
+        "summary": "Refresh catalog for an IPTV source",
+        "description": "On-demand catalog ingest with change detection (BE-049 / FR-024 / FR-027). Skips index rewrite when the payload hash is unchanged. Updates per-source availability on GET /sources.",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSourceCatalogRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refresh completed (including unchanged payloads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshSourceCatalogResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refresh failed; source marked error with classified reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshSourceCatalogResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "operationId": "listDevices",
@@ -789,9 +840,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "items"
-                  ],
+                  "required": ["items"],
                   "properties": {
                     "items": {
                       "type": "array",
@@ -1160,9 +1209,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "items"
-                  ],
+                  "required": ["items"],
                   "properties": {
                     "items": {
                       "type": "array",
@@ -1416,10 +1463,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "deleted",
-                    "profileId"
-                  ],
+                  "required": ["deleted", "profileId"],
                   "properties": {
                     "deleted": {
                       "type": "boolean"
@@ -1500,9 +1544,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "items"
-                  ],
+                  "required": ["items"],
                   "properties": {
                     "items": {
                       "type": "array",
@@ -1706,9 +1748,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "pin"
-                ],
+                "required": ["pin"],
                 "properties": {
                   "pin": {
                     "type": "string"
@@ -1725,10 +1765,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "verified",
-                    "profileId"
-                  ],
+                  "required": ["verified", "profileId"],
                   "properties": {
                     "verified": {
                       "type": "boolean"
@@ -2334,9 +2371,7 @@
         "operationId": "requestPasswordReset",
         "summary": "Request a password-reset email",
         "description": "Sends a single-use, short-lived reset token by email when the account exists. Response is always 202 to avoid email enumeration (BE-026).",
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "requestBody": {
           "required": true,
           "content": {
@@ -2376,9 +2411,7 @@
         "operationId": "confirmPasswordReset",
         "summary": "Confirm password reset with token",
         "description": "Sets a new password using a valid reset token and invalidates existing sessions (ADR-010 / BE-026).",
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "requestBody": {
           "required": true,
           "content": {
@@ -2421,9 +2454,7 @@
         "operationId": "listCatalogChannels",
         "summary": "List normalized live channels",
         "description": "Merged user sources + proprietary catalog with optional filters and pagination (BE-050).",
-        "tags": [
-          "catalog"
-        ],
+        "tags": ["catalog"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2497,9 +2528,7 @@
         "operationId": "listCatalogVod",
         "summary": "List VOD home rows / carousels",
         "description": "Home rows by type, source, and genre (BE-051).",
-        "tags": [
-          "catalog"
-        ],
+        "tags": ["catalog"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2516,10 +2545,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": [
-                "vod_movie",
-                "vod_series"
-              ]
+              "enum": ["vod_movie", "vod_series"]
             }
           },
           {
@@ -2577,9 +2603,7 @@
       "get": {
         "operationId": "searchCatalog",
         "summary": "Search catalog by title, channel, or genre",
-        "tags": [
-          "catalog"
-        ],
+        "tags": ["catalog"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2640,9 +2664,7 @@
         "operationId": "getCatalogItem",
         "summary": "Content detail",
         "description": "Canonical item with synopsis, artwork, duration, and stream metadata (FR-012 / ADR-010). Never returns clear source credentials.",
-        "tags": [
-          "catalog"
-        ],
+        "tags": ["catalog"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2692,9 +2714,7 @@
         "operationId": "getSyncState",
         "summary": "Pull sync deltas by change_seq cursor",
         "description": "Returns playback_state, favorite, and source deltas with change_seq > cursor (ADR-005 / ADR-009). Sources are metadata-only (no credentials). If cursor < tombstoneFloor, clients must full-resync.",
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2758,9 +2778,7 @@
         "operationId": "sendToTv",
         "summary": "Send content to a target TV",
         "description": "Path {id} is the sender device; body targetDeviceId is the TV (ADR-008). Offline TVs queue play for 5 minutes.",
-        "tags": [
-          "devices"
-        ],
+        "tags": ["devices"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2850,9 +2868,7 @@
         "operationId": "ingestQoeEvents",
         "summary": "Ingest anonymous QoE telemetry",
         "description": "Batch QoE events (FR-029). telemetryOptIn false discards the batch and remembers opt-out for that anonymous session until a later request sets true (BE-093 / NFR-006). Store anonymous session ids only (SEC-040).",
-        "tags": [
-          "diagnostics"
-        ],
+        "tags": ["diagnostics"],
         "parameters": [
           {
             "name": "x-account-id",
@@ -2903,9 +2919,7 @@
         "operationId": "networkDiagnostics",
         "summary": "Lightweight network latency probe",
         "description": "Supports the client diagnostics screen (FR-028 / BE-092).",
-        "tags": [
-          "diagnostics"
-        ],
+        "tags": ["diagnostics"],
         "responses": {
           "200": {
             "description": "Server timestamp for RTT measurement",
@@ -2925,9 +2939,7 @@
         "operationId": "realtimeHandshake",
         "summary": "Authenticated WebSocket upgrade (WSS)",
         "description": "Primary realtime transport (ADR-007 / PRD-027). Clients upgrade this HTTP GET to WebSocket with JWT access token and deviceId (query or header). Per-device channels, heartbeat, reconnect/resume, and connection limits are enforced by BE-077. Not SSE. Push (FCM/APNs) is fallback only when no socket is open.",
-        "tags": [
-          "realtime"
-        ],
+        "tags": ["realtime"],
         "parameters": [
           {
             "name": "access_token",
@@ -3008,6 +3020,9 @@
           "enabled",
           "status",
           "statusReason",
+          "itemCount",
+          "lastIngestedAt",
+          "catalogStatus",
           "syncVersion",
           "credentialsConfigured",
           "username",
@@ -3021,20 +3036,13 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "m3u",
-              "xtream",
-              "proprietary"
-            ]
+            "enum": ["m3u", "xtream", "proprietary"]
           },
           "name": {
             "type": "string"
           },
           "uriRef": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "priority": {
             "type": "integer"
@@ -3046,11 +3054,22 @@
             "type": "string"
           },
           "statusReason": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Last connectivity classification from POST /test"
+          },
+          "itemCount": {
+            "type": ["integer", "null"],
+            "description": "Catalog items attributed to this source after last successful ingest (BE-049)"
+          },
+          "lastIngestedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Last successful catalog ingest timestamp"
+          },
+          "catalogStatus": {
+            "type": "string",
+            "enum": ["pending", "ready", "stale", "error"],
+            "description": "Derived catalog availability for FR-024"
           },
           "syncVersion": {
             "type": "integer"
@@ -3069,14 +3088,36 @@
           }
         }
       },
+      "RefreshSourceCatalogRequest": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "description": "When true, rebuild indexes even if the content hash is unchanged"
+          }
+        }
+      },
+      "RefreshSourceCatalogResult": {
+        "type": "object",
+        "required": ["refreshed", "unchanged", "itemCount", "source"],
+        "properties": {
+          "refreshed": {
+            "type": "boolean"
+          },
+          "unchanged": {
+            "type": "boolean"
+          },
+          "itemCount": {
+            "type": ["integer", "null"]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourcePublic"
+          }
+        }
+      },
       "SourceTestResult": {
         "type": "object",
-        "required": [
-          "ok",
-          "reason",
-          "message",
-          "source"
-        ],
+        "required": ["ok", "reason", "message", "source"],
         "properties": {
           "ok": {
             "type": "boolean"
@@ -3101,18 +3142,11 @@
       },
       "CreateSourceRequest": {
         "type": "object",
-        "required": [
-          "kind",
-          "name",
-          "uriRef"
-        ],
+        "required": ["kind", "name", "uriRef"],
         "properties": {
           "kind": {
             "type": "string",
-            "enum": [
-              "m3u",
-              "xtream"
-            ]
+            "enum": ["m3u", "xtream"]
           },
           "name": {
             "type": "string"
@@ -3193,42 +3227,23 @@
           },
           "deviceType": {
             "type": "string",
-            "enum": [
-              "tv",
-              "companion"
-            ]
+            "enum": ["tv", "companion"]
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "android_tv",
-              "android",
-              "ios"
-            ]
+            "enum": ["android_tv", "android", "ios"]
           },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "model": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "appVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "osVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "pushTokenConfigured": {
             "type": "boolean"
@@ -3238,43 +3253,27 @@
             "format": "date-time"
           },
           "lastSeenAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "connectionStatus": {
             "type": "string",
-            "enum": [
-              "online",
-              "offline"
-            ],
+            "enum": ["online", "offline"],
             "description": "Live WSS presence (BE-076). Independent of lastSeenAt HTTP heartbeat."
           }
         }
       },
       "RegisterDeviceRequest": {
         "type": "object",
-        "required": [
-          "deviceType",
-          "platform"
-        ],
+        "required": ["deviceType", "platform"],
         "properties": {
           "deviceType": {
             "type": "string",
-            "enum": [
-              "tv",
-              "companion"
-            ]
+            "enum": ["tv", "companion"]
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "android_tv",
-              "android",
-              "ios"
-            ]
+            "enum": ["android_tv", "android", "ios"]
           },
           "name": {
             "type": "string"
@@ -3295,17 +3294,11 @@
       },
       "NotifyCompanionStatusRequest": {
         "type": "object",
-        "required": [
-          "status"
-        ],
+        "required": ["status"],
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "connected",
-              "disconnected",
-              "pairing_error"
-            ]
+            "enum": ["connected", "disconnected", "pairing_error"]
           },
           "subjectDeviceId": {
             "type": "string",
@@ -3342,11 +3335,7 @@
             "oneOf": [
               {
                 "type": "string",
-                "enum": [
-                  "fcm",
-                  "apns",
-                  "noop"
-                ]
+                "enum": ["fcm", "apns", "noop"]
               },
               {
                 "type": "null"
@@ -3360,19 +3349,11 @@
       },
       "NotifyCompanionStatusResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "sent",
-          "attempted"
-        ],
+        "required": ["status", "sent", "attempted"],
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "connected",
-              "disconnected",
-              "pairing_error"
-            ]
+            "enum": ["connected", "disconnected", "pairing_error"]
           },
           "sent": {
             "type": "integer",
@@ -3388,11 +3369,7 @@
       },
       "RegisterRequest": {
         "type": "object",
-        "required": [
-          "email",
-          "password",
-          "deviceId"
-        ],
+        "required": ["email", "password", "deviceId"],
         "properties": {
           "email": {
             "type": "string",
@@ -3412,11 +3389,7 @@
       },
       "LoginRequest": {
         "type": "object",
-        "required": [
-          "email",
-          "password",
-          "deviceId"
-        ],
+        "required": ["email", "password", "deviceId"],
         "properties": {
           "email": {
             "type": "string",
@@ -3435,12 +3408,7 @@
       },
       "LoginResponse": {
         "type": "object",
-        "required": [
-          "accountId",
-          "accessToken",
-          "refreshToken",
-          "expiresIn"
-        ],
+        "required": ["accountId", "accessToken", "refreshToken", "expiresIn"],
         "properties": {
           "accountId": {
             "type": "string",
@@ -3461,9 +3429,7 @@
       },
       "RefreshRequest": {
         "type": "object",
-        "required": [
-          "refreshToken"
-        ],
+        "required": ["refreshToken"],
         "properties": {
           "refreshToken": {
             "type": "string",
@@ -3473,12 +3439,7 @@
       },
       "RefreshResponse": {
         "type": "object",
-        "required": [
-          "accountId",
-          "accessToken",
-          "refreshToken",
-          "expiresIn"
-        ],
+        "required": ["accountId", "accessToken", "refreshToken", "expiresIn"],
         "properties": {
           "accountId": {
             "type": "string",
@@ -3500,10 +3461,7 @@
       },
       "AuthError": {
         "type": "object",
-        "required": [
-          "error",
-          "code"
-        ],
+        "required": ["error", "code"],
         "properties": {
           "error": {
             "type": "string"
@@ -3516,20 +3474,14 @@
       },
       "AuthRateLimitError": {
         "type": "object",
-        "required": [
-          "error",
-          "code",
-          "retryAfter"
-        ],
+        "required": ["error", "code", "retryAfter"],
         "properties": {
           "error": {
             "type": "string"
           },
           "code": {
             "type": "string",
-            "enum": [
-              "AUTH_RATE_LIMITED"
-            ]
+            "enum": ["AUTH_RATE_LIMITED"]
           },
           "retryAfter": {
             "type": "integer",
@@ -3559,37 +3511,25 @@
       },
       "LogoutResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "scope"
-        ],
+        "required": ["status", "scope"],
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "OK"
-            ]
+            "enum": ["OK"]
           },
           "scope": {
             "type": "string",
-            "enum": [
-              "device",
-              "account"
-            ]
+            "enum": ["device", "account"]
           }
         }
       },
       "DeleteAccountResponse": {
         "type": "object",
-        "required": [
-          "status"
-        ],
+        "required": ["status"],
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "OK"
-            ]
+            "enum": ["OK"]
           }
         }
       },
@@ -3620,10 +3560,7 @@
             "type": "string"
           },
           "lastLoginAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "createdAt": {
@@ -3662,19 +3599,13 @@
             "type": "string"
           },
           "avatar": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "language": {
             "type": "string"
           },
           "region": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "isDefault": {
             "type": "boolean"
@@ -3716,20 +3647,14 @@
             "type": "string"
           },
           "avatar": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "language": {
             "type": "string",
             "description": "BCP-47 language tag"
           },
           "region": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "autoplay": {
             "type": "boolean"
@@ -3770,28 +3695,16 @@
             "type": "string"
           },
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "model": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "appVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "osVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "pushTokenConfigured": {
             "type": "boolean"
@@ -3801,17 +3714,11 @@
             "format": "date-time"
           },
           "lastSeenAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "revokedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           }
         }
@@ -3823,9 +3730,7 @@
           },
           {
             "type": "object",
-            "required": [
-              "profileId"
-            ],
+            "required": ["profileId"],
             "properties": {
               "profileId": {
                 "type": "string",
@@ -3859,10 +3764,7 @@
             "format": "uuid"
           },
           "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uuid"
           },
           "positionSec": {
@@ -3870,10 +3772,7 @@
             "minimum": 0
           },
           "durationSec": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 0
           },
           "completed": {
@@ -3954,9 +3853,7 @@
                 },
                 {
                   "type": "object",
-                  "required": [
-                    "profileId"
-                  ],
+                  "required": ["profileId"],
                   "properties": {
                     "profileId": {
                       "type": "string",
@@ -4024,52 +3921,28 @@
       },
       "SyncConflictReport": {
         "type": "object",
-        "required": [
-          "resolved",
-          "notice",
-          "entity",
-          "operation",
-          "resolvedBy"
-        ],
+        "required": ["resolved", "notice", "entity", "operation", "resolvedBy"],
         "description": "Present when resolvedBy is not accepted so clients can show the non-intrusive Sync Conflict notice (BE-065 / FR-034).",
         "properties": {
           "resolved": {
             "type": "boolean",
-            "enum": [
-              true
-            ]
+            "enum": [true]
           },
           "notice": {
             "type": "string",
-            "enum": [
-              "Sync Conflict"
-            ]
+            "enum": ["Sync Conflict"]
           },
           "entity": {
             "type": "string",
-            "enum": [
-              "playback_state",
-              "favorite",
-              "source",
-              "setting"
-            ]
+            "enum": ["playback_state", "favorite", "source", "setting"]
           },
           "operation": {
             "type": "string",
-            "enum": [
-              "upsert",
-              "delete",
-              "reset"
-            ]
+            "enum": ["upsert", "delete", "reset"]
           },
           "resolvedBy": {
             "type": "string",
-            "enum": [
-              "accepted",
-              "lww",
-              "max_position",
-              "force_reset"
-            ]
+            "enum": ["accepted", "lww", "max_position", "force_reset"]
           }
         }
       },
@@ -4086,9 +3959,7 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "OK"
-            ]
+            "enum": ["OK"]
           },
           "accepted": {
             "type": "boolean"
@@ -4102,18 +3973,10 @@
           },
           "resolvedBy": {
             "type": "string",
-            "enum": [
-              "accepted",
-              "lww",
-              "max_position",
-              "force_reset"
-            ]
+            "enum": ["accepted", "lww", "max_position", "force_reset"]
           },
           "changeSeq": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "description": "Account change_seq when accepted; null when rejected"
           },
           "conflict": {
@@ -4146,10 +4009,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "channel",
-              "vod"
-            ]
+            "enum": ["channel", "vod"]
           },
           "sortOrder": {
             "type": "integer"
@@ -4172,12 +4032,7 @@
       },
       "SetFavoriteRequest": {
         "type": "object",
-        "required": [
-          "clientEventId",
-          "itemId",
-          "action",
-          "syncVersion"
-        ],
+        "required": ["clientEventId", "itemId", "action", "syncVersion"],
         "properties": {
           "clientEventId": {
             "type": "string",
@@ -4190,10 +4045,7 @@
           },
           "action": {
             "type": "string",
-            "enum": [
-              "add",
-              "remove"
-            ]
+            "enum": ["add", "remove"]
           },
           "syncVersion": {
             "type": "integer",
@@ -4202,10 +4054,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "channel",
-              "vod"
-            ],
+            "enum": ["channel", "vod"],
             "description": "Optional client metadata; defaults to vod on create"
           },
           "sortOrder": {
@@ -4232,9 +4081,7 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "OK"
-            ]
+            "enum": ["OK"]
           },
           "accepted": {
             "type": "boolean"
@@ -4248,18 +4095,10 @@
           },
           "resolvedBy": {
             "type": "string",
-            "enum": [
-              "accepted",
-              "lww",
-              "max_position",
-              "force_reset"
-            ]
+            "enum": ["accepted", "lww", "max_position", "force_reset"]
           },
           "changeSeq": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "conflict": {
             "oneOf": [
@@ -4275,9 +4114,7 @@
       },
       "AcceptBatchedSyncEventsRequest": {
         "type": "object",
-        "required": [
-          "events"
-        ],
+        "required": ["events"],
         "properties": {
           "events": {
             "type": "array",
@@ -4289,15 +4126,11 @@
                   "allOf": [
                     {
                       "type": "object",
-                      "required": [
-                        "entity"
-                      ],
+                      "required": ["entity"],
                       "properties": {
                         "entity": {
                           "type": "string",
-                          "enum": [
-                            "playback_state"
-                          ]
+                          "enum": ["playback_state"]
                         }
                       }
                     },
@@ -4310,15 +4143,11 @@
                   "allOf": [
                     {
                       "type": "object",
-                      "required": [
-                        "entity"
-                      ],
+                      "required": ["entity"],
                       "properties": {
                         "entity": {
                           "type": "string",
-                          "enum": [
-                            "favorite"
-                          ]
+                          "enum": ["favorite"]
                         }
                       }
                     },
@@ -4346,10 +4175,7 @@
         "properties": {
           "entity": {
             "type": "string",
-            "enum": [
-              "playback_state",
-              "favorite"
-            ]
+            "enum": ["playback_state", "favorite"]
           },
           "clientEventId": {
             "type": "string",
@@ -4367,18 +4193,10 @@
           },
           "resolvedBy": {
             "type": "string",
-            "enum": [
-              "accepted",
-              "lww",
-              "max_position",
-              "force_reset"
-            ]
+            "enum": ["accepted", "lww", "max_position", "force_reset"]
           },
           "changeSeq": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "conflict": {
             "oneOf": [
@@ -4394,16 +4212,11 @@
       },
       "AcceptBatchedSyncEventsResponse": {
         "type": "object",
-        "required": [
-          "status",
-          "results"
-        ],
+        "required": ["status", "results"],
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "OK"
-            ]
+            "enum": ["OK"]
           },
           "results": {
             "type": "array",
@@ -4415,28 +4228,20 @@
       },
       "CreateProfileRequest": {
         "type": "object",
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "properties": {
           "name": {
             "type": "string"
           },
           "avatar": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "language": {
             "type": "string",
             "description": "BCP-47 language tag"
           },
           "region": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "autoplay": {
             "type": "boolean"
@@ -4466,19 +4271,13 @@
             "type": "string"
           },
           "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "positionSec": {
             "type": "number"
           },
           "durationSec": {
-            "type": [
-              "number",
-              "null"
-            ]
+            "type": ["number", "null"]
           },
           "completed": {
             "type": "boolean"
@@ -4564,10 +4363,7 @@
             "type": "boolean"
           },
           "maxRating": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "allowedSourceIds": {
             "type": "array",
@@ -4585,15 +4381,10 @@
       },
       "SetParentalPinRequest": {
         "type": "object",
-        "required": [
-          "pin"
-        ],
+        "required": ["pin"],
         "properties": {
           "pin": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "4–8 digit PIN, or null to clear"
           },
           "currentPin": {
@@ -4609,10 +4400,7 @@
             "type": "boolean"
           },
           "maxRating": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "allowedSourceIds": {
             "type": "array",
@@ -4649,24 +4437,15 @@
             "format": "uuid"
           },
           "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uuid"
           },
           "positionSec": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 0
           },
           "durationSec": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 0
           },
           "completed": {
@@ -4680,10 +4459,7 @@
       },
       "WatchHistoryList": {
         "type": "object",
-        "required": [
-          "historyEnabled",
-          "items"
-        ],
+        "required": ["historyEnabled", "items"],
         "properties": {
           "historyEnabled": {
             "type": "boolean"
@@ -4698,19 +4474,14 @@
       },
       "RecordWatchHistoryRequest": {
         "type": "object",
-        "required": [
-          "contentId"
-        ],
+        "required": ["contentId"],
         "properties": {
           "contentId": {
             "type": "string",
             "format": "uuid"
           },
           "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uuid"
           },
           "positionSec": {
@@ -4732,10 +4503,7 @@
       },
       "ClearWatchHistoryResponse": {
         "type": "object",
-        "required": [
-          "cleared",
-          "deletedCount"
-        ],
+        "required": ["cleared", "deletedCount"],
         "properties": {
           "cleared": {
             "type": "boolean",
@@ -4749,10 +4517,7 @@
       },
       "WatchHistoryPrivacy": {
         "type": "object",
-        "required": [
-          "profileId",
-          "historyEnabled"
-        ],
+        "required": ["profileId", "historyEnabled"],
         "properties": {
           "profileId": {
             "type": "string",
@@ -4765,9 +4530,7 @@
       },
       "UpdateWatchHistoryPrivacyRequest": {
         "type": "object",
-        "required": [
-          "historyEnabled"
-        ],
+        "required": ["historyEnabled"],
         "properties": {
           "historyEnabled": {
             "type": "boolean"
@@ -4808,11 +4571,7 @@
       },
       "UpsertProfileSettingsRequest": {
         "type": "object",
-        "required": [
-          "clientEventId",
-          "syncVersion",
-          "payload"
-        ],
+        "required": ["clientEventId", "syncVersion", "payload"],
         "properties": {
           "clientEventId": {
             "type": "string",
@@ -4862,18 +4621,10 @@
           },
           "resolvedBy": {
             "type": "string",
-            "enum": [
-              "accepted",
-              "lww",
-              "max_position",
-              "force_reset"
-            ]
+            "enum": ["accepted", "lww", "max_position", "force_reset"]
           },
           "changeSeq": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "conflict": {
             "oneOf": [
@@ -4892,9 +4643,7 @@
       },
       "RequestPasswordResetRequest": {
         "type": "object",
-        "required": [
-          "email"
-        ],
+        "required": ["email"],
         "additionalProperties": false,
         "properties": {
           "email": {
@@ -4905,25 +4654,18 @@
       },
       "RequestPasswordResetResponse": {
         "type": "object",
-        "required": [
-          "status"
-        ],
+        "required": ["status"],
         "additionalProperties": false,
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "accepted"
-            ]
+            "enum": ["accepted"]
           }
         }
       },
       "ConfirmPasswordResetRequest": {
         "type": "object",
-        "required": [
-          "token",
-          "newPassword"
-        ],
+        "required": ["token", "newPassword"],
         "additionalProperties": false,
         "properties": {
           "token": {
@@ -4938,10 +4680,7 @@
       },
       "CatalogListResponse": {
         "type": "object",
-        "required": [
-          "items",
-          "nextCursor"
-        ],
+        "required": ["items", "nextCursor"],
         "additionalProperties": false,
         "properties": {
           "items": {
@@ -4951,21 +4690,14 @@
             }
           },
           "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         },
         "description": "Catalog list page following CursorPage (items + nextCursor)."
       },
       "CatalogItemSummary": {
         "type": "object",
-        "required": [
-          "id",
-          "type",
-          "title"
-        ],
+        "required": ["id", "type", "title"],
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -4974,12 +4706,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "channel",
-              "vod_movie",
-              "vod_series",
-              "episode"
-            ]
+            "enum": ["channel", "vod_movie", "vod_series", "episode"]
           },
           "title": {
             "type": "string"
@@ -5000,28 +4727,18 @@
         "additionalProperties": false,
         "properties": {
           "poster": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uri"
           },
           "banner": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uri"
           }
         }
       },
       "CatalogItemDetail": {
         "type": "object",
-        "required": [
-          "id",
-          "type",
-          "title"
-        ],
+        "required": ["id", "type", "title"],
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -5030,27 +4747,16 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "channel",
-              "vod_movie",
-              "vod_series",
-              "episode"
-            ]
+            "enum": ["channel", "vod_movie", "vod_series", "episode"]
           },
           "title": {
             "type": "string"
           },
           "synopsis": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "durationSec": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 0
           },
           "artwork": {
@@ -5072,10 +4778,7 @@
       },
       "CatalogStreamRef": {
         "type": "object",
-        "required": [
-          "sourceId",
-          "protocol"
-        ],
+        "required": ["sourceId", "protocol"],
         "additionalProperties": false,
         "properties": {
           "sourceId": {
@@ -5084,11 +4787,7 @@
           },
           "protocol": {
             "type": "string",
-            "enum": [
-              "hls",
-              "dash",
-              "ts"
-            ]
+            "enum": ["hls", "dash", "ts"]
           },
           "priority": {
             "type": "integer"
@@ -5097,11 +4796,7 @@
       },
       "SyncStateResponse": {
         "type": "object",
-        "required": [
-          "changes",
-          "nextCursor",
-          "serverTimestamp"
-        ],
+        "required": ["changes", "nextCursor", "serverTimestamp"],
         "additionalProperties": false,
         "properties": {
           "changes": {
@@ -5126,21 +4821,12 @@
       },
       "SyncDeltaChange": {
         "type": "object",
-        "required": [
-          "entity",
-          "seq",
-          "deleted",
-          "payload"
-        ],
+        "required": ["entity", "seq", "deleted", "payload"],
         "additionalProperties": false,
         "properties": {
           "entity": {
             "type": "string",
-            "enum": [
-              "playback_state",
-              "favorite",
-              "source"
-            ]
+            "enum": ["playback_state", "favorite", "source"]
           },
           "seq": {
             "type": "integer",
@@ -5157,17 +4843,12 @@
       },
       "SyncFullResyncRequired": {
         "type": "object",
-        "required": [
-          "code",
-          "tombstoneFloor"
-        ],
+        "required": ["code", "tombstoneFloor"],
         "additionalProperties": false,
         "properties": {
           "code": {
             "type": "string",
-            "enum": [
-              "SYNC_FULL_RESYNC_REQUIRED"
-            ]
+            "enum": ["SYNC_FULL_RESYNC_REQUIRED"]
           },
           "tombstoneFloor": {
             "type": "integer",
@@ -5180,12 +4861,7 @@
       },
       "SendToTvRequest": {
         "type": "object",
-        "required": [
-          "targetDeviceId",
-          "contentId",
-          "sourceId",
-          "action"
-        ],
+        "required": ["targetDeviceId", "contentId", "sourceId", "action"],
         "additionalProperties": false,
         "properties": {
           "targetDeviceId": {
@@ -5201,9 +4877,7 @@
           },
           "action": {
             "type": "string",
-            "enum": [
-              "play"
-            ]
+            "enum": ["play"]
           },
           "startPositionSec": {
             "type": "integer",
@@ -5213,11 +4887,7 @@
       },
       "SendToTvResponse": {
         "type": "object",
-        "required": [
-          "commandId",
-          "status",
-          "expiresAt"
-        ],
+        "required": ["commandId", "status", "expiresAt"],
         "additionalProperties": false,
         "properties": {
           "commandId": {
@@ -5226,10 +4896,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "queued",
-              "delivered"
-            ]
+            "enum": ["queued", "delivered"]
           },
           "expiresAt": {
             "type": "string",
@@ -5239,10 +4906,7 @@
       },
       "IngestQoeRequest": {
         "type": "object",
-        "required": [
-          "anonymousSessionId",
-          "events"
-        ],
+        "required": ["anonymousSessionId", "events"],
         "additionalProperties": false,
         "properties": {
           "anonymousSessionId": {
@@ -5276,9 +4940,7 @@
       },
       "QoeEvent": {
         "type": "object",
-        "required": [
-          "sourceProvider"
-        ],
+        "required": ["sourceProvider"],
         "additionalProperties": false,
         "properties": {
           "sourceProvider": {
@@ -5304,9 +4966,7 @@
       },
       "IngestQoeResponse": {
         "type": "object",
-        "required": [
-          "accepted"
-        ],
+        "required": ["accepted"],
         "additionalProperties": false,
         "properties": {
           "accepted": {
@@ -5320,9 +4980,7 @@
       },
       "NetworkDiagnosticsResponse": {
         "type": "object",
-        "required": [
-          "serverTimestamp"
-        ],
+        "required": ["serverTimestamp"],
         "additionalProperties": false,
         "properties": {
           "serverTimestamp": {
@@ -5333,10 +4991,7 @@
       },
       "ErrorEnvelope": {
         "type": "object",
-        "required": [
-          "error",
-          "code"
-        ],
+        "required": ["error", "code"],
         "description": "Canonical JSON error body (BE-005 / ADR-011). Specializations may add fields (e.g. retryAfter).",
         "properties": {
           "error": {
@@ -5361,10 +5016,7 @@
       },
       "CursorPage": {
         "type": "object",
-        "required": [
-          "items",
-          "nextCursor"
-        ],
+        "required": ["items", "nextCursor"],
         "description": "Canonical cursor page (BE-005). Concrete list schemas (e.g. CatalogListResponse) follow this shape.",
         "additionalProperties": false,
         "properties": {
@@ -5373,10 +5025,7 @@
             "items": {}
           },
           "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Opaque cursor for the next page; null when exhausted"
           }
         }

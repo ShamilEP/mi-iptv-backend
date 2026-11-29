@@ -83,6 +83,7 @@ export class CreateSource {
       enabled: true,
       status: 'pending',
       statusReason: null,
+      contentHash: null,
       itemCount: null,
       lastIngestedAt: null,
       changeSeq,

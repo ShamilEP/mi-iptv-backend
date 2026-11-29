@@ -83,7 +83,10 @@ function read(rel: string): string {
   return readFileSync(join(root, rel), 'utf8');
 }
 
-function assertNoSensitiveLeak(body: unknown, attemptedPassword?: string): void {
+function assertNoSensitiveLeak(
+  body: unknown,
+  attemptedPassword?: string,
+): void {
   const serialized = JSON.stringify(body);
   assert.ok(serialized !== undefined);
   if (attemptedPassword !== undefined && attemptedPassword.length > 0) {
@@ -167,7 +170,11 @@ async function httpJson(
     headers?: Record<string, string>;
     body?: unknown;
   } = {},
-): Promise<{ status: number; body: unknown; headers: http.IncomingHttpHeaders }> {
+): Promise<{
+  status: number;
+  body: unknown;
+  headers: http.IncomingHttpHeaders;
+}> {
   const requestInit: RequestInit = {
     method: init.method ?? 'GET',
   };
@@ -298,6 +305,11 @@ async function createHarness(): Promise<Harness> {
         throw new DomainError('unused', 'SOURCE_TEST_UNUSED');
       },
     } as never,
+    refreshSourceCatalog: {
+      execute: async () => {
+        throw new DomainError('unused', 'SOURCE_REFRESH_UNUSED');
+      },
+    } as never,
   })) {
     server.register(route);
   }
@@ -317,7 +329,9 @@ async function createHarness(): Promise<Harness> {
 describe('SEC-051 pre-launch /auth security (SRS §22)', () => {
   it('documents brute force, token expiry, data exposure, DAST, and mobile SA', () => {
     const review = read('docs/security/051-pre-launch-security-testing.md');
-    const mobile = read('docs/security/051-mobile-static-analysis-checklist.md');
+    const mobile = read(
+      'docs/security/051-mobile-static-analysis-checklist.md',
+    );
     assert.match(review, /brute force/i);
     assert.match(review, /token expiry/i);
     assert.match(review, /data exposure/i);
@@ -334,11 +348,14 @@ describe('SEC-051 pre-launch /auth security (SRS §22)', () => {
       const email = `brute-${randomUUID()}@example.com`;
       const password = 'Correct-password!1';
       const deviceId = randomUUID();
-      const register = await httpJson(`${harness.baseUrl}${API_V1_PREFIX}/auth/register`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: { email, password, deviceId },
-      });
+      const register = await httpJson(
+        `${harness.baseUrl}${API_V1_PREFIX}/auth/register`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: { email, password, deviceId },
+        },
+      );
       assert.equal(register.status, 201);
 
       const wrongPassword = 'Wrong-password!9';
@@ -388,9 +405,12 @@ describe('SEC-051 pre-launch /auth security (SRS §22)', () => {
       });
       assert.throws(() => harness.access.verify(expired));
 
-      const denied = await httpJson(`${harness.baseUrl}${API_V1_PREFIX}/sources`, {
-        headers: { authorization: `Bearer ${expired}` },
-      });
+      const denied = await httpJson(
+        `${harness.baseUrl}${API_V1_PREFIX}/sources`,
+        {
+          headers: { authorization: `Bearer ${expired}` },
+        },
+      );
       assert.equal(denied.status, 401);
       assert.equal((denied.body as JsonBody).code, 'AUTH_ACCESS_INVALID');
       assertNoSensitiveLeak(denied.body);
@@ -471,7 +491,9 @@ describe('SEC-051 authenticated DAST', () => {
       const accessToken = (registered.body as JsonBody).accessToken as string;
       assert.ok(accessToken);
 
-      const unauth = await httpJson(`${harness.baseUrl}${API_V1_PREFIX}/sources`);
+      const unauth = await httpJson(
+        `${harness.baseUrl}${API_V1_PREFIX}/sources`,
+      );
       assert.equal(unauth.status, 401);
       assertNoSensitiveLeak(unauth.body);
 
@@ -480,9 +502,12 @@ describe('SEC-051 authenticated DAST', () => {
         'content-type': 'application/json',
       };
 
-      const listed = await httpJson(`${harness.baseUrl}${API_V1_PREFIX}/sources`, {
-        headers: authHeaders,
-      });
+      const listed = await httpJson(
+        `${harness.baseUrl}${API_V1_PREFIX}/sources`,
+        {
+          headers: authHeaders,
+        },
+      );
       assert.equal(listed.status, 200);
       assertNoSensitiveLeak(listed.body);
 

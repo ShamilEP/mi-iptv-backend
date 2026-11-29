@@ -32,6 +32,10 @@ export class InMemoryCatalogItemRepository implements CatalogItemRepository {
     this.byAccount.set(accountId, indexByContentId(items));
   }
 
+  async listAccountItems(accountId: string): Promise<readonly CatalogItem[]> {
+    return [...(this.byAccount.get(accountId)?.values() ?? [])];
+  }
+
   async replaceSharedItems(
     providerId: string,
     items: readonly CatalogItem[],

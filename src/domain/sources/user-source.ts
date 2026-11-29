@@ -23,6 +23,8 @@ export type UserSource = {
   readonly status: SourceStatus;
   /** Last connectivity classification (`status_reason`); null when healthy/pending. */
   readonly statusReason: SourceTestReason | null;
+  /** ETag / SHA-256 of last ingested payload (BE-049 change detection). */
+  readonly contentHash: string | null;
   /** Catalog item count when known (sync_delta projection). */
   readonly itemCount: number | null;
   /** Last successful ingest time (sync_delta projection). */

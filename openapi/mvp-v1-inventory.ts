@@ -183,6 +183,12 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     operationId: 'testSource',
     implemented: true,
   },
+  {
+    method: 'POST',
+    path: '/api/v1/sources/{id}/refresh',
+    operationId: 'refreshSourceCatalog',
+    implemented: true,
+  },
 
   {
     method: 'GET',
