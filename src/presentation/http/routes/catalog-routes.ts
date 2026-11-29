@@ -2,6 +2,7 @@ import { DomainError } from '../../../domain/shared/domain-error.js';
 import type { GetCatalogItem } from '../../../application/catalog/get-catalog-item.js';
 import type { ListCatalogChannels } from '../../../application/catalog/list-catalog-channels.js';
 import type { ListCatalogVod } from '../../../application/catalog/list-catalog-vod.js';
+import type { SearchCatalog } from '../../../application/catalog/search-catalog.js';
 import type {
   HttpRequest,
   HttpResponse,
@@ -16,6 +17,7 @@ export function createCatalogRoutes(deps: {
   readonly listCatalogChannels: ListCatalogChannels;
   readonly listCatalogVod: ListCatalogVod;
   readonly getCatalogItem: GetCatalogItem;
+  readonly searchCatalog: SearchCatalog;
 }): readonly HttpRoute[] {
   return [
     {
@@ -28,6 +30,11 @@ export function createCatalogRoutes(deps: {
       method: 'GET',
       path: '/api/v1/catalog/vod',
       handler: (request) => handleListVod(request, deps.listCatalogVod),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/catalog/search',
+      handler: (request) => handleSearch(request, deps.searchCatalog),
     },
     {
       method: 'GET',
@@ -74,6 +81,27 @@ async function handleListVod(
       type: request.query?.type,
       genre: request.query?.genre,
       sourceId: request.query?.sourceId,
+      cursor: request.query?.cursor,
+      limit: request.query?.limit,
+    });
+    return { statusCode: 200, headers: JSON_HEADERS, body: page };
+  } catch (error: unknown) {
+    return mapDomainError(error);
+  }
+}
+
+async function handleSearch(
+  request: HttpRequest,
+  searchCatalog: SearchCatalog,
+): Promise<HttpResponse> {
+  const accountId = requireAccountId(request);
+  if (typeof accountId !== 'string') {
+    return accountId;
+  }
+  try {
+    const page = await searchCatalog.execute({
+      accountId,
+      q: request.query?.q,
       cursor: request.query?.cursor,
       limit: request.query?.limit,
     });

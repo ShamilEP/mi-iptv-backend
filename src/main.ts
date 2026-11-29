@@ -31,6 +31,7 @@ import { GetCatalogItem } from './application/catalog/get-catalog-item.js';
 import { ListCatalogChannels } from './application/catalog/list-catalog-channels.js';
 import { ListCatalogVod } from './application/catalog/list-catalog-vod.js';
 import { NormalizeCanonicalCatalog } from './application/catalog/normalize-canonical-catalog.js';
+import { SearchCatalog } from './application/catalog/search-catalog.js';
 import { DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS } from './application/catalog/proprietary-catalog-limits.js';
 import { ParseM3uPlaylist } from './application/catalog/parse-m3u-playlist.js';
 import { ParseXmltvGuide } from './application/catalog/parse-xmltv-guide.js';
@@ -268,6 +269,11 @@ async function bootstrap(): Promise<void> {
   const catalogItemRepository = new InMemoryCatalogItemRepository();
   const listCatalogVod = new ListCatalogVod(catalogItemRepository);
   const getCatalogItem = new GetCatalogItem(catalogItemRepository);
+  // BE-052: catalog search across channels + VOD (exact + prefix).
+  const searchCatalog = new SearchCatalog(
+    catalogChannelRepository,
+    catalogItemRepository,
+  );
   const normalizeCanonicalCatalog = new NormalizeCanonicalCatalog();
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
@@ -669,6 +675,7 @@ async function bootstrap(): Promise<void> {
     listCatalogChannels,
     listCatalogVod,
     getCatalogItem,
+    searchCatalog,
   })) {
     httpServer.register(route);
   }
@@ -763,6 +770,7 @@ async function bootstrap(): Promise<void> {
     catalogChannelPersistence: 'in-memory',
     catalogVodReady: Boolean(listCatalogVod),
     catalogItemDetailReady: Boolean(getCatalogItem),
+    catalogSearchReady: Boolean(searchCatalog),
     catalogItemPersistence: 'in-memory',
     deviceRegistryPersistence: 'in-memory',
     companionPushFallbackReady: Boolean(notifyCompanionStatusFallback),

@@ -4,6 +4,7 @@ import { GetCatalogItem } from '../../src/application/catalog/get-catalog-item.j
 import { ListCatalogChannels } from '../../src/application/catalog/list-catalog-channels.js';
 import { ListCatalogVod } from '../../src/application/catalog/list-catalog-vod.js';
 import { NormalizeCanonicalCatalog } from '../../src/application/catalog/normalize-canonical-catalog.js';
+import { SearchCatalog } from '../../src/application/catalog/search-catalog.js';
 import { catalogItemsFromCanonical } from '../../src/domain/catalog/catalog-item.js';
 import { InMemoryCatalogChannelRepository } from '../../src/infrastructure/persistence/in-memory-catalog-channel-repository.js';
 import { InMemoryCatalogItemRepository } from '../../src/infrastructure/persistence/in-memory-catalog-item-repository.js';
@@ -287,6 +288,7 @@ describe('BE-051 GET /catalog/vod and /catalog/items/{id}', () => {
       listCatalogChannels: new ListCatalogChannels(channelRepo),
       listCatalogVod: new ListCatalogVod(itemRepo),
       getCatalogItem: new GetCatalogItem(itemRepo),
+      searchCatalog: new SearchCatalog(channelRepo, itemRepo),
     });
 
     const vodRoute = routes.find(

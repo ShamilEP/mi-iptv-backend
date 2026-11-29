@@ -42,4 +42,13 @@ export interface CatalogChannelRepository {
     readonly cursor: string | null;
     readonly limit: number;
   }): Promise<CursorPage<CatalogChannel>>;
+
+  /**
+   * Merge scopes and return channels whose title or genre exact/prefix-matches
+   * the already-folded query (BE-052). Caller sorts and pages across types.
+   */
+  searchChannels(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+  }): Promise<readonly CatalogChannel[]>;
 }
