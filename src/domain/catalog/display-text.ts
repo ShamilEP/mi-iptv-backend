@@ -5,11 +5,15 @@
 
 export const DISPLAY_TEXT_MAX_LENGTH = 512;
 
+/** Longer cap for plot / synopsis text (BE-051 content detail). */
+export const SYNOPSIS_TEXT_MAX_LENGTH = 4_000;
+
 /** Bidi / embedding overrides that can spoof UI labels. */
 const BIDI_OVERRIDE_PATTERN = /[\u202A-\u202E\u2066-\u2069]/g;
 
 /** C0/C1 controls except tab / LF / CR. */
-const CONTROL_CHARS_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
+const CONTROL_CHARS_PATTERN =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
 
 export function normalizeDisplayText(
   value: string,

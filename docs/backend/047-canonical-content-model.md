@@ -22,6 +22,7 @@ share an identity collapse into one item.
 | `artwork.poster` / `banner` | `http`/`https` only; otherwise null. Preferred source wins; gaps are filled |
 | `genres` | Display labels, case-insensitive unique, cap 32 |
 | `group` / `language` / `country` | Channel filters (BE-050). VOD rows keep these null. Preferred source wins; later rows fill gaps |
+| `synopsis` / `durationSec` | Content detail (BE-051). Proprietary movies/series supply synopsis; movies also supply duration. Positive M3U EXTINF duration maps for VOD. Preferred source wins; later rows fill gaps |
 | `sources[]` | `sourceId`, `kind`, `streamUri`, `protocol` (`hls \| dash \| ts \| null`), `priority` |
 
 `streamUri` is null for Xtream and proprietary series containers (episode URLs are

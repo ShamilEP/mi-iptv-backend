@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { GetCatalogItem } from '../../src/application/catalog/get-catalog-item.js';
 import { ListCatalogChannels } from '../../src/application/catalog/list-catalog-channels.js';
+import { ListCatalogVod } from '../../src/application/catalog/list-catalog-vod.js';
 import { NormalizeCanonicalCatalog } from '../../src/application/catalog/normalize-canonical-catalog.js';
 import {
   catalogChannelsFromCanonical,
   withChannelFilterOverrides,
 } from '../../src/domain/catalog/catalog-channel.js';
 import { InMemoryCatalogChannelRepository } from '../../src/infrastructure/persistence/in-memory-catalog-channel-repository.js';
+import { InMemoryCatalogItemRepository } from '../../src/infrastructure/persistence/in-memory-catalog-item-repository.js';
 import { createCatalogRoutes } from '../../src/presentation/http/routes/catalog-routes.js';
 import { ROUTE_CATALOG } from '../../src/presentation/http/route-catalog.js';
 import { MVP_V1_OPERATIONS } from '../../openapi/mvp-v1-inventory.js';
@@ -170,9 +173,16 @@ describe('BE-050 GET /catalog/channels', () => {
   it('exposes the HTTP route and marks the MVP inventory implemented', async () => {
     const repo = new InMemoryCatalogChannelRepository();
     const list = new ListCatalogChannels(repo);
-    const routes = createCatalogRoutes({ listCatalogChannels: list });
-    assert.equal(routes.length, 1);
-    assert.equal(routes[0]?.path, '/api/v1/catalog/channels');
+    const itemRepo = new InMemoryCatalogItemRepository();
+    const routes = createCatalogRoutes({
+      listCatalogChannels: list,
+      listCatalogVod: new ListCatalogVod(itemRepo),
+      getCatalogItem: new GetCatalogItem(itemRepo),
+    });
+    const channelsRoute = routes.find(
+      (route) => route.path === '/api/v1/catalog/channels',
+    );
+    assert.ok(channelsRoute);
 
     const catalogEntry = ROUTE_CATALOG.find(
       (entry) => entry.operationId === 'listCatalogChannels',
@@ -186,7 +196,7 @@ describe('BE-050 GET /catalog/channels', () => {
     );
     assert.equal(inv?.implemented, true);
 
-    const unauthorized = await routes[0]!.handler({
+    const unauthorized = await channelsRoute.handler({
       method: 'GET',
       url: '/api/v1/catalog/channels',
       headers: {},
@@ -206,7 +216,7 @@ describe('BE-050 GET /catalog/channels', () => {
         country: null,
       },
     ]);
-    const ok = await routes[0]!.handler({
+    const ok = await channelsRoute.handler({
       method: 'GET',
       url: '/api/v1/catalog/channels',
       headers: {},

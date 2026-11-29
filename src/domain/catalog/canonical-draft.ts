@@ -19,6 +19,7 @@ import {
 import {
   normalizeDisplayText,
   normalizeOptionalDisplayText,
+  SYNOPSIS_TEXT_MAX_LENGTH,
 } from './display-text.js';
 
 const GENRE_LIMIT = 32;
@@ -43,6 +44,8 @@ export type CanonicalDraft = {
   readonly group: string | null;
   readonly language: string | null;
   readonly country: string | null;
+  readonly synopsis: string | null;
+  readonly durationSec: number | null;
 };
 
 export type CanonicalDraftInput = {
@@ -59,6 +62,8 @@ export type CanonicalDraftInput = {
   readonly group?: string | null;
   readonly language?: string | null;
   readonly country?: string | null;
+  readonly synopsis?: string | null;
+  readonly durationSec?: number | null;
 };
 
 /**
@@ -106,6 +111,11 @@ export function createCanonicalDraft(
     group: normalizeOptionalDisplayText(input.group),
     language: normalizeOptionalDisplayText(input.language),
     country: normalizeOptionalDisplayText(input.country),
+    synopsis: normalizeOptionalDisplayText(
+      input.synopsis,
+      SYNOPSIS_TEXT_MAX_LENGTH,
+    ),
+    durationSec: normalizeDurationSec(input.durationSec),
   };
 }
 
@@ -135,6 +145,8 @@ type Bucket = {
   group: string | null;
   language: string | null;
   country: string | null;
+  synopsis: string | null;
+  durationSec: number | null;
   readonly sources: CanonicalContentSource[];
   readonly sourceKeys: Set<string>;
 };
@@ -169,6 +181,8 @@ export function assembleCanonicalContent(
         group: draft.group,
         language: draft.language,
         country: draft.country,
+        synopsis: draft.synopsis,
+        durationSec: draft.durationSec,
         sources: [],
         sourceKeys: new Set<string>(),
       };
@@ -189,6 +203,12 @@ export function assembleCanonicalContent(
     }
     if (bucket.country === null && draft.country !== null) {
       bucket.country = draft.country;
+    }
+    if (bucket.synopsis === null && draft.synopsis !== null) {
+      bucket.synopsis = draft.synopsis;
+    }
+    if (bucket.durationSec === null && draft.durationSec !== null) {
+      bucket.durationSec = draft.durationSec;
     }
     const key = sourceEntryKey(draft.source);
     if (!bucket.sourceKeys.has(key)) {
@@ -216,7 +236,19 @@ function toContent(bucket: Bucket): CanonicalContent {
     group: bucket.type === 'channel' ? bucket.group : null,
     language: bucket.type === 'channel' ? bucket.language : null,
     country: bucket.type === 'channel' ? bucket.country : null,
+    synopsis: bucket.synopsis,
+    durationSec: bucket.durationSec,
   };
+}
+
+function normalizeDurationSec(value: number | null | undefined): number | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (!Number.isInteger(value) || value < 0) {
+    return null;
+  }
+  return value;
 }
 
 function appendGenres(target: string[], incoming: readonly string[]): void {

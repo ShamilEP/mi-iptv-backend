@@ -1,0 +1,50 @@
+import type { CursorPage } from '../../domain/api/pagination.js';
+import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
+import type {
+  CatalogVodFilters,
+  CatalogVodItem,
+} from '../../domain/catalog/catalog-vod.js';
+
+/**
+ * Merged catalog index for VOD list + content detail (BE-051).
+ * Ingest / refresh (BE-049) writes rows; GET /catalog/vod and /items/{id} read them.
+ */
+export interface CatalogItemRepository {
+  /**
+   * Replace the account-private catalog index (M3U / Xtream ingest).
+   * De-duplicates by contentId within the batch (last write wins).
+   */
+  replaceAccountItems(
+    accountId: string,
+    items: readonly CatalogItem[],
+  ): Promise<void>;
+
+  /**
+   * Replace the shared proprietary provider catalog index.
+   * Visible to every account when merged on list / get.
+   */
+  replaceSharedItems(
+    providerId: string,
+    items: readonly CatalogItem[],
+  ): Promise<void>;
+
+  /**
+   * Merge account-private + all shared VOD rows, apply filters, cursor-page.
+   * Same contentId across scopes collapses to the account row when present.
+   */
+  listVod(input: {
+    readonly accountId: string;
+    readonly filters: CatalogVodFilters;
+    readonly cursor: string | null;
+    readonly limit: number;
+  }): Promise<CursorPage<CatalogVodItem>>;
+
+  /**
+   * Resolve one merged catalog item by contentId for the account.
+   * Returns null when missing from both account and shared indexes.
+   */
+  getById(input: {
+    readonly accountId: string;
+    readonly contentId: string;
+  }): Promise<CatalogItem | null>;
+}

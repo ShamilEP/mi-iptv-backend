@@ -39,6 +39,10 @@ export type CanonicalContent = {
   readonly language: string | null;
   /** Optional ISO-style country / region tag for channel filters. */
   readonly country: string | null;
+  /** Plot / description for content detail (BE-051 / FR-012). */
+  readonly synopsis: string | null;
+  /** Runtime in seconds when known; null for live and unknown VOD. */
+  readonly durationSec: number | null;
 };
 
 export type CanonicalNormalizeResult = {

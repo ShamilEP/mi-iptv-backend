@@ -194,7 +194,7 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     method: 'GET',
     path: '/api/v1/catalog/vod',
     operationId: 'listCatalogVod',
-    implemented: false,
+    implemented: true,
   },
   {
     method: 'GET',
@@ -206,7 +206,7 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     method: 'GET',
     path: '/api/v1/catalog/items/{id}',
     operationId: 'getCatalogItem',
-    implemented: false,
+    implemented: true,
   },
 
   {

@@ -42,6 +42,8 @@ export function mapProprietaryCatalog(
         banner: movie.bannerUrl,
         providerItemId: movie.id,
         protocolHint: movie.protocol,
+        synopsis: movie.synopsis,
+        durationSec: movie.durationSeconds,
         source: source(ref, movie.streamUrl),
       }),
     );
@@ -58,6 +60,7 @@ export function mapProprietaryCatalog(
         poster: series.posterUrl,
         banner: series.bannerUrl,
         providerItemId: series.id,
+        synopsis: series.synopsis,
         source: source(ref, null),
       }),
     );

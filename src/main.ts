@@ -27,7 +27,9 @@ import { UpdateProfileRestrictions } from './application/profiles/update-profile
 import { VerifyParentalPin } from './application/profiles/verify-parental-pin.js';
 import { FetchProprietaryCatalog } from './application/catalog/fetch-proprietary-catalog.js';
 import { FetchXtreamCatalog } from './application/catalog/fetch-xtream-catalog.js';
+import { GetCatalogItem } from './application/catalog/get-catalog-item.js';
 import { ListCatalogChannels } from './application/catalog/list-catalog-channels.js';
+import { ListCatalogVod } from './application/catalog/list-catalog-vod.js';
 import { DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS } from './application/catalog/proprietary-catalog-limits.js';
 import { ParseM3uPlaylist } from './application/catalog/parse-m3u-playlist.js';
 import { ParseXmltvGuide } from './application/catalog/parse-xmltv-guide.js';
@@ -88,6 +90,7 @@ import { NodeDnsResolver } from './infrastructure/net/node-dns-resolver.js';
 import { InMemoryAccountRepository } from './infrastructure/persistence/in-memory-account-repository.js';
 import { InMemoryAccountSyncClock } from './infrastructure/persistence/in-memory-account-sync-clock.js';
 import { InMemoryCatalogChannelRepository } from './infrastructure/persistence/in-memory-catalog-channel-repository.js';
+import { InMemoryCatalogItemRepository } from './infrastructure/persistence/in-memory-catalog-item-repository.js';
 import { InMemoryDeviceCommandRepository } from './infrastructure/persistence/in-memory-device-command-repository.js';
 import { InMemoryDeviceRepository } from './infrastructure/persistence/in-memory-device-repository.js';
 import { InMemoryFavoriteSyncRepository } from './infrastructure/persistence/in-memory-favorite-sync-repository.js';
@@ -247,6 +250,10 @@ async function bootstrap(): Promise<void> {
   // BE-050: merged channel index (ingest/refresh writes land here in BE-049).
   const catalogChannelRepository = new InMemoryCatalogChannelRepository();
   const listCatalogChannels = new ListCatalogChannels(catalogChannelRepository);
+  // BE-051: VOD home rows + content detail index.
+  const catalogItemRepository = new InMemoryCatalogItemRepository();
+  const listCatalogVod = new ListCatalogVod(catalogItemRepository);
+  const getCatalogItem = new GetCatalogItem(catalogItemRepository);
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
   const validateSourceUrl = new ValidateSourceUrl(new NodeDnsResolver());
@@ -591,6 +598,8 @@ async function bootstrap(): Promise<void> {
   }
   for (const route of createCatalogRoutes({
     listCatalogChannels,
+    listCatalogVod,
+    getCatalogItem,
   })) {
     httpServer.register(route);
   }
@@ -682,6 +691,9 @@ async function bootstrap(): Promise<void> {
     sourceRegistryPersistence: 'in-memory',
     catalogChannelsReady: Boolean(listCatalogChannels),
     catalogChannelPersistence: 'in-memory',
+    catalogVodReady: Boolean(listCatalogVod),
+    catalogItemDetailReady: Boolean(getCatalogItem),
+    catalogItemPersistence: 'in-memory',
     deviceRegistryPersistence: 'in-memory',
     companionPushFallbackReady: Boolean(notifyCompanionStatusFallback),
     playbackSyncPersistence: 'in-memory',
