@@ -38,6 +38,12 @@ export function mapM3uEntries(
         poster: entry.tvgLogo,
         providerItemId,
         group: type === 'channel' ? entry.groupTitle : null,
+        durationSec:
+          type === 'channel'
+            ? null
+            : entry.durationSec !== null && entry.durationSec > 0
+              ? entry.durationSec
+              : null,
         source: {
           sourceId: ref.sourceId,
           kind: ref.kind,
