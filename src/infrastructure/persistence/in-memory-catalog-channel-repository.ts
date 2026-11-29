@@ -26,6 +26,12 @@ export class InMemoryCatalogChannelRepository implements CatalogChannelRepositor
     this.byAccount.set(accountId, indexByContentId(channels));
   }
 
+  async listAccountChannels(
+    accountId: string,
+  ): Promise<readonly CatalogChannel[]> {
+    return [...(this.byAccount.get(accountId)?.values() ?? [])];
+  }
+
   async replaceSharedChannels(
     providerId: string,
     channels: readonly CatalogChannel[],

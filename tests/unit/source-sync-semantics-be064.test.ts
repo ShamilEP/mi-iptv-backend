@@ -18,9 +18,7 @@ import { InMemoryFavoriteSyncRepository } from '../../src/infrastructure/persist
 import { InMemoryPlaybackSyncRepository } from '../../src/infrastructure/persistence/in-memory-playback-sync-repository.js';
 import { InMemorySourceRepository } from '../../src/infrastructure/persistence/in-memory-source-repository.js';
 import { createSyncRoutes } from '../../src/presentation/http/routes/sync-routes.js';
-import {
-  createAllowingValidateSourceUrl,
-} from '../helpers/source-use-cases.js';
+import { createAllowingValidateSourceUrl } from '../helpers/source-use-cases.js';
 import { CreateSource } from '../../src/application/sources/create-source.js';
 import { UpdateSource } from '../../src/application/sources/update-source.js';
 
@@ -197,6 +195,7 @@ describe('BE-064 source sync semantics', () => {
       enabled: true,
       status: 'ok' as const,
       statusReason: null,
+      contentHash: null,
       itemCount: 1,
       lastIngestedAt: null,
       syncVersion: 1,

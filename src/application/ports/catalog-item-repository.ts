@@ -20,6 +20,11 @@ export interface CatalogItemRepository {
   ): Promise<void>;
 
   /**
+   * Account-private rows only (no shared providers) — used by ingest merge (BE-049).
+   */
+  listAccountItems(accountId: string): Promise<readonly CatalogItem[]>;
+
+  /**
    * Replace the shared proprietary provider catalog index.
    * Visible to every account when merged on list / get.
    */

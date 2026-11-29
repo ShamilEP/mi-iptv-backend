@@ -1,3 +1,4 @@
+import { isSourceDueForIngest } from '../../domain/sources/catalog-availability.js';
 import type { UserSource } from '../../domain/sources/user-source.js';
 import type {
   NewUserSource,
@@ -33,10 +34,22 @@ export class InMemorySourceRepository implements SourceRepository {
     return row;
   }
 
+  async listDueForIngest(input: {
+    readonly now: Date;
+    readonly intervalMs: number;
+    readonly limit: number;
+  }): Promise<readonly UserSource[]> {
+    return [...this.byId.values()]
+      .filter((row) => isSourceDueForIngest(row, input.now, input.intervalMs))
+      .sort((a, b) => compareIngestDue(a, b))
+      .slice(0, Math.max(0, input.limit));
+  }
+
   async insert(source: NewUserSource): Promise<UserSource> {
     const now = new Date();
     const row: UserSource = {
       ...source,
+      contentHash: source.contentHash ?? null,
       itemCount: source.itemCount ?? null,
       lastIngestedAt: source.lastIngestedAt ?? null,
       syncVersion: 1,
@@ -64,4 +77,16 @@ export class InMemorySourceRepository implements SourceRepository {
     }
     return count;
   }
+}
+
+function compareIngestDue(left: UserSource, right: UserSource): number {
+  const leftTs = left.lastIngestedAt?.getTime() ?? 0;
+  const rightTs = right.lastIngestedAt?.getTime() ?? 0;
+  if (left.lastIngestedAt === null && right.lastIngestedAt !== null) {
+    return -1;
+  }
+  if (left.lastIngestedAt !== null && right.lastIngestedAt === null) {
+    return 1;
+  }
+  return leftTs - rightTs || left.id.localeCompare(right.id);
 }

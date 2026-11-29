@@ -1,4 +1,5 @@
 import { DomainError } from '../../../domain/shared/domain-error.js';
+import type { RefreshSourceCatalog } from '../../../application/catalog/refresh-source-catalog.js';
 import type { CreateSource } from '../../../application/sources/create-source.js';
 import type { DeleteSource } from '../../../application/sources/delete-source.js';
 import type { ListSources } from '../../../application/sources/list-sources.js';
@@ -20,6 +21,7 @@ export function createSourcesRoutes(deps: {
   readonly updateSource: UpdateSource;
   readonly deleteSource: DeleteSource;
   readonly testSource: TestSource;
+  readonly refreshSourceCatalog: RefreshSourceCatalog;
 }): readonly HttpRoute[] {
   return [
     {
@@ -46,6 +48,11 @@ export function createSourcesRoutes(deps: {
       method: 'POST',
       path: '/api/v1/sources/{id}/test',
       handler: (request) => handleTest(request, deps.testSource),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/sources/{id}/refresh',
+      handler: (request) => handleRefresh(request, deps.refreshSourceCatalog),
     },
   ];
 }
@@ -201,6 +208,43 @@ async function handleTest(
   }
 }
 
+async function handleRefresh(
+  request: HttpRequest,
+  refreshSourceCatalog: RefreshSourceCatalog,
+): Promise<HttpResponse> {
+  const accountId = requireAccountId(request);
+  if (typeof accountId !== 'string') {
+    return accountId;
+  }
+  const sourceId = request.params?.id;
+  if (!sourceId) {
+    return {
+      statusCode: 400,
+      headers: JSON_HEADERS,
+      body: { error: 'Source id required' },
+    };
+  }
+  try {
+    const body = asObject(request.body) ?? {};
+    const force = optionalBoolean(body.force) ?? false;
+    const deviceId = actingDeviceId(request);
+    const result = await refreshSourceCatalog.execute({
+      accountId,
+      sourceId,
+      force,
+      ...(deviceId !== undefined ? { deviceId } : {}),
+    });
+    const failed = result.source.status === 'error';
+    return {
+      statusCode: failed ? 422 : 200,
+      headers: JSON_HEADERS,
+      body: result,
+    };
+  } catch (error: unknown) {
+    return mapDomainError(error);
+  }
+}
+
 function actingDeviceId(request: HttpRequest): string | undefined {
   const deviceId = request.auth?.deviceId?.trim();
   if (deviceId === undefined || deviceId.length === 0) {
@@ -230,7 +274,8 @@ function mapDomainError(error: unknown): HttpResponse {
         ? 404
         : error.code === 'SOURCE_NOT_EDITABLE' ||
             error.code === 'SOURCE_NOT_DELETABLE' ||
-            error.code === 'SOURCE_NOT_TESTABLE'
+            error.code === 'SOURCE_NOT_TESTABLE' ||
+            error.code === 'SOURCE_NOT_REFRESHABLE'
           ? 403
           : 400;
     return {

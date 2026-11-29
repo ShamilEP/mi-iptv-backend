@@ -19,6 +19,11 @@ export interface CatalogChannelRepository {
   ): Promise<void>;
 
   /**
+   * Account-private rows only (no shared providers) — used by ingest merge (BE-049).
+   */
+  listAccountChannels(accountId: string): Promise<readonly CatalogChannel[]>;
+
+  /**
    * Replace the shared proprietary provider channel index.
    * Visible to every account when merged on list.
    */

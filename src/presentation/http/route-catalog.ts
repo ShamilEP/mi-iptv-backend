@@ -142,6 +142,11 @@ export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = [
     operationId: 'testSource',
   },
   {
+    method: 'POST',
+    path: '/api/v1/sources/{id}/refresh',
+    operationId: 'refreshSourceCatalog',
+  },
+  {
     method: 'GET',
     path: '/api/v1/catalog/channels',
     operationId: 'listCatalogChannels',

@@ -136,7 +136,7 @@ export function toAccountDataExport(input: {
       lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
       revokedAt: device.revokedAt?.toISOString() ?? null,
     })),
-    sources: input.sources.map(toSourcePublicView),
+    sources: input.sources.map((source) => toSourcePublicView(source)),
     favorites: input.favorites
       .filter((row) => row.deletedAt === null)
       .map((row) => ({

@@ -12,11 +12,25 @@ export type SourcePublic = {
   readonly "enabled": boolean;
   readonly "status": string;
   readonly "statusReason": string;
+  readonly "itemCount": number;
+  readonly "lastIngestedAt": string;
+  readonly "catalogStatus": "pending" | "ready" | "stale" | "error";
   readonly "syncVersion": number;
   readonly "credentialsConfigured": boolean;
   readonly "username": null;
   readonly "password": null;
   readonly "token": null;
+};
+
+export type RefreshSourceCatalogRequest = {
+  readonly "force"?: boolean;
+};
+
+export type RefreshSourceCatalogResult = {
+  readonly "refreshed": boolean;
+  readonly "unchanged": boolean;
+  readonly "itemCount": number;
+  readonly "source": SourcePublic;
 };
 
 export type SourceTestResult = {

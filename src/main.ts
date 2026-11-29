@@ -30,9 +30,13 @@ import { FetchXtreamCatalog } from './application/catalog/fetch-xtream-catalog.j
 import { GetCatalogItem } from './application/catalog/get-catalog-item.js';
 import { ListCatalogChannels } from './application/catalog/list-catalog-channels.js';
 import { ListCatalogVod } from './application/catalog/list-catalog-vod.js';
+import { NormalizeCanonicalCatalog } from './application/catalog/normalize-canonical-catalog.js';
 import { DEFAULT_PROPRIETARY_CATALOG_FETCH_LIMITS } from './application/catalog/proprietary-catalog-limits.js';
 import { ParseM3uPlaylist } from './application/catalog/parse-m3u-playlist.js';
 import { ParseXmltvGuide } from './application/catalog/parse-xmltv-guide.js';
+import { RefreshDueSourceCatalogs } from './application/catalog/refresh-due-source-catalogs.js';
+import { RefreshSourceCatalog } from './application/catalog/refresh-source-catalog.js';
+import { loadSourceCatalogIngestLimits } from './application/sources/source-catalog-ingest-limits.js';
 import { DeviceHeartbeat } from './application/devices/device-heartbeat.js';
 import { FlushPendingDeviceCommands } from './application/devices/flush-pending-device-commands.js';
 import { AnnounceDevicePresence } from './application/devices/announce-device-presence.js';
@@ -106,6 +110,7 @@ import { InMemoryRefreshTokenRepository } from './infrastructure/persistence/in-
 import { InMemorySourceRepository } from './infrastructure/persistence/in-memory-source-repository.js';
 import { InMemorySettingsSyncRepository } from './infrastructure/persistence/in-memory-settings-sync-repository.js';
 import { InMemoryWatchHistoryRepository } from './infrastructure/persistence/in-memory-watch-history-repository.js';
+import { IntervalSourceCatalogRefreshScheduler } from './infrastructure/jobs/interval-source-catalog-refresh-scheduler.js';
 import { InMemoryPushNotifier } from './infrastructure/push/in-memory-push-notifier.js';
 import { InMemoryDeviceSocketPresence } from './infrastructure/realtime/in-memory-device-socket-presence.js';
 import { InMemoryRealtimeSessionStore } from './infrastructure/realtime/in-memory-realtime-session-store.js';
@@ -251,7 +256,11 @@ async function bootstrap(): Promise<void> {
   const accountSyncClock = new InMemoryAccountSyncClock();
 
   const sourceRepository = new InMemorySourceRepository();
-  const listSources = new ListSources(sourceRepository);
+  const catalogIngestLimits = loadSourceCatalogIngestLimits(process.env);
+  const listSources = new ListSources(
+    sourceRepository,
+    catalogIngestLimits.staleAfterMs,
+  );
   // BE-050: merged channel index (ingest/refresh writes land here in BE-049).
   const catalogChannelRepository = new InMemoryCatalogChannelRepository();
   const listCatalogChannels = new ListCatalogChannels(catalogChannelRepository);
@@ -259,6 +268,7 @@ async function bootstrap(): Promise<void> {
   const catalogItemRepository = new InMemoryCatalogItemRepository();
   const listCatalogVod = new ListCatalogVod(catalogItemRepository);
   const getCatalogItem = new GetCatalogItem(catalogItemRepository);
+  const normalizeCanonicalCatalog = new NormalizeCanonicalCatalog();
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
   const validateSourceUrl = new ValidateSourceUrl(new NodeDnsResolver());
@@ -418,6 +428,33 @@ async function bootstrap(): Promise<void> {
     accountSyncClock,
     notifySyncStateChanged,
   );
+
+  // BE-049: on-demand + scheduled catalog refresh with change detection.
+  const refreshSourceCatalog = new RefreshSourceCatalog(
+    sourceRepository,
+    sourceCredentialCipher,
+    fetchSourceUrlSafely,
+    parseM3uPlaylist,
+    fetchXtreamCatalog,
+    normalizeCanonicalCatalog,
+    catalogChannelRepository,
+    catalogItemRepository,
+    accountSyncClock,
+    sourceHttpGuard.timeoutMs,
+    catalogIngestLimits.staleAfterMs,
+    notifySyncStateChanged,
+  );
+  const refreshDueSourceCatalogs = new RefreshDueSourceCatalogs(
+    sourceRepository,
+    refreshSourceCatalog,
+  );
+  const catalogRefreshScheduler = new IntervalSourceCatalogRefreshScheduler(
+    refreshDueSourceCatalogs,
+    catalogIngestLimits.schedulerIntervalMs,
+    catalogIngestLimits.intervalMs,
+    catalogIngestLimits.batchLimit,
+  );
+  catalogRefreshScheduler.start();
 
   // BE-061/BE-063/BE-065: sync writes + shared SyncLog (in-memory until Postgres).
   const syncLogRepository = new InMemorySyncLogRepository();
@@ -624,6 +661,7 @@ async function bootstrap(): Promise<void> {
     updateSource,
     deleteSource,
     testSource,
+    refreshSourceCatalog,
   })) {
     httpServer.register(route);
   }
