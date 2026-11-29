@@ -187,6 +187,9 @@ describe('BE-062 GET /sync/state', () => {
     const routes = createSyncRoutes({
       upsertPlaybackState: new UpsertPlaybackState(playback, profiles),
       listPlaybackHistory: new ListPlaybackHistory(playback, profiles),
+      listContinueWatching: {
+        execute: async () => ({ items: [] }),
+      } as never,
       listFavorites: new ListFavorites(favorites, profiles),
       setFavorite: new SetFavorite(favorites, profiles),
       getProfileSettings: new GetProfileSettings(settings, profiles),

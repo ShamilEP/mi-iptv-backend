@@ -2,6 +2,7 @@ import type { AccountSyncClock } from '../../../application/ports/account-sync-c
 import type { AcceptBatchedSyncEvents } from '../../../application/sync/accept-batched-sync-events.js';
 import type { GetProfileSettings } from '../../../application/sync/get-profile-settings.js';
 import type { GetSyncState } from '../../../application/sync/get-sync-state.js';
+import type { ListContinueWatching } from '../../../application/sync/list-continue-watching.js';
 import type { ListFavorites } from '../../../application/sync/list-favorites.js';
 import type { ListPlaybackHistory } from '../../../application/sync/list-playback-history.js';
 import type { SetFavorite } from '../../../application/sync/set-favorite.js';
@@ -31,6 +32,7 @@ import {
 export function createSyncRoutes(deps: {
   readonly upsertPlaybackState: UpsertPlaybackState;
   readonly listPlaybackHistory: ListPlaybackHistory;
+  readonly listContinueWatching: ListContinueWatching;
   readonly listFavorites: ListFavorites;
   readonly setFavorite: SetFavorite;
   readonly getProfileSettings: GetProfileSettings;
@@ -61,6 +63,12 @@ export function createSyncRoutes(deps: {
       path: '/api/v1/sync/playback-history',
       handler: (request) =>
         handleListPlaybackHistory(request, deps.listPlaybackHistory),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/sync/continue-watching',
+      handler: (request) =>
+        handleListContinueWatching(request, deps.listContinueWatching),
     },
     {
       method: 'GET',
@@ -197,6 +205,52 @@ async function handleListPlaybackHistory(
 
   try {
     const body = await listPlaybackHistory.execute(accountId, profileId);
+    return {
+      statusCode: 200,
+      headers: SYNC_JSON_HEADERS,
+      body,
+    };
+  } catch (error: unknown) {
+    return mapSyncDomainError(error);
+  }
+}
+
+async function handleListContinueWatching(
+  request: HttpRequest,
+  listContinueWatching: ListContinueWatching,
+): Promise<HttpResponse> {
+  const accountId = requireSyncHeader(request, 'x-account-id', 'account');
+  if (typeof accountId !== 'string') {
+    return accountId;
+  }
+  const profileId = requireSyncHeader(request, 'x-profile-id', 'profile');
+  if (typeof profileId !== 'string') {
+    return profileId;
+  }
+
+  const limitRaw = request.query?.limit;
+  let limit: number | undefined;
+  if (limitRaw !== undefined && limitRaw.trim().length > 0) {
+    const parsed = Number(limitRaw);
+    if (!Number.isFinite(parsed)) {
+      return {
+        statusCode: 400,
+        headers: SYNC_JSON_HEADERS,
+        body: {
+          error: 'limit must be a positive number',
+          code: 'SYNC_PAYLOAD_INVALID',
+        },
+      };
+    }
+    limit = parsed;
+  }
+
+  try {
+    const body = await listContinueWatching.execute(
+      accountId,
+      profileId,
+      limit,
+    );
     return {
       statusCode: 200,
       headers: SYNC_JSON_HEADERS,

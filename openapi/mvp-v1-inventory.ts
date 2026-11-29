@@ -229,6 +229,12 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
   },
   {
     method: 'GET',
+    path: '/api/v1/sync/continue-watching',
+    operationId: 'listContinueWatching',
+    implemented: true,
+  },
+  {
+    method: 'GET',
     path: '/api/v1/sync/favorites',
     operationId: 'listFavorites',
     implemented: true,

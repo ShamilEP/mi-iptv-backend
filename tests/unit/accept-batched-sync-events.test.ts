@@ -52,6 +52,9 @@ async function buildStack() {
     setFavorite,
     listFavorites,
     listPlaybackHistory,
+    listContinueWatching: {
+      execute: async () => ({ items: [] }),
+    } as never,
     getProfileSettings,
     upsertProfileSettings,
     acceptBatchedSyncEvents,

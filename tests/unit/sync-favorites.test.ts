@@ -269,6 +269,9 @@ describe('GET/POST /api/v1/sync/favorites routes (BE-063)', () => {
     const routes = createSyncRoutes({
       upsertPlaybackState,
       listPlaybackHistory: new ListPlaybackHistory(playbackRepo, api.profiles),
+      listContinueWatching: {
+        execute: async () => ({ items: [] }),
+      } as never,
       listFavorites: api.list,
       setFavorite: api.set,
       getProfileSettings: new GetProfileSettings(settings, api.profiles),
