@@ -32,7 +32,7 @@ credentials or stream URIs).
 | Auth | JWT required |
 | Lookup | Merged account + shared indexes; account wins on clash |
 | Response | `CatalogItemDetail`: id, type, title, synopsis, durationSec, artwork, genres, streams |
-| Streams | `sourceId`, `protocol`, `priority` only when protocol is `hls` \| `dash` \| `ts` |
+| Streams | `sourceId`, `protocol`, `priority` only when protocol is `hls` \| `dash` \| `ts`; ordered for failover (BE-048). Same `contentId` across account/shared unions stream refs |
 | Missing | `404` / `CATALOG_ITEM_NOT_FOUND` |
 
 Canonical content now carries `synopsis` and `durationSec` (from proprietary

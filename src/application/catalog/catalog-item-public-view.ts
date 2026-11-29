@@ -1,4 +1,5 @@
 import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
+import { playableOrderedStreamRefs } from '../../domain/catalog/catalog-stream-mapping.js';
 
 /** OpenAPI `CatalogStreamRef` — never includes stream URIs or credentials. */
 export type CatalogStreamPublicView = {
@@ -25,17 +26,12 @@ export type CatalogItemPublicView = {
 export function toCatalogItemPublicView(
   item: CatalogItem,
 ): CatalogItemPublicView {
-  const streams: CatalogStreamPublicView[] = [];
-  for (const stream of item.streams) {
-    if (stream.protocol === null) {
-      continue;
-    }
-    streams.push({
-      sourceId: stream.sourceId,
-      protocol: stream.protocol,
-      priority: stream.priority,
-    });
-  }
+  // Playable-only, sorted for source failover (BE-048 / US-04).
+  const streams = playableOrderedStreamRefs(item.streams).map((stream) => ({
+    sourceId: stream.sourceId,
+    protocol: stream.protocol,
+    priority: stream.priority,
+  }));
   return {
     id: item.contentId,
     type: item.type,

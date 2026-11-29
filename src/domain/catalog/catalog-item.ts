@@ -3,18 +3,19 @@ import type {
   CanonicalArtwork,
   CanonicalContent,
   CanonicalContentType,
-  CanonicalStreamProtocol,
 } from './canonical-content.js';
+import {
+  mergeOrderedStreamBindings,
+  streamBindingsFromCanonicalSources,
+  type CatalogStreamBinding,
+} from './catalog-stream-mapping.js';
 
 /**
  * Indexed catalog row for GET /catalog/items/{id} (BE-051 / FR-012).
  * Stream URIs are never stored here — only sourceId + protocol metadata.
+ * `streams` stay ordered by source priority then stream priority (BE-048).
  */
-export type CatalogItemStream = {
-  readonly sourceId: string;
-  readonly protocol: CanonicalStreamProtocol | null;
-  readonly priority: number;
-};
+export type CatalogItemStream = CatalogStreamBinding;
 
 export type CatalogItem = {
   readonly contentId: string;
@@ -51,11 +52,7 @@ export function catalogItemFromCanonical(item: CanonicalContent): CatalogItem {
     durationSec: item.durationSec,
     artwork: item.artwork,
     genres: item.genres,
-    streams: item.sources.map((source) => ({
-      sourceId: source.sourceId,
-      protocol: source.protocol,
-      priority: source.priority,
-    })),
+    streams: streamBindingsFromCanonicalSources(item.sources),
   };
 }
 
@@ -63,6 +60,19 @@ export function catalogItemsFromCanonical(
   items: readonly CanonicalContent[],
 ): CatalogItem[] {
   return items.map(catalogItemFromCanonical);
+}
+
+/**
+ * Prefer account metadata; union ordered stream bindings across scopes (BE-048).
+ */
+export function mergeCatalogItemStreams(
+  preferred: CatalogItem,
+  other: CatalogItem,
+): CatalogItem {
+  return {
+    ...preferred,
+    streams: mergeOrderedStreamBindings(preferred.streams, other.streams),
+  };
 }
 
 export function parseCatalogItemId(value: unknown): string {

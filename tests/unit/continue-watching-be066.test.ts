@@ -83,6 +83,7 @@ async function buildStack() {
           sourceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
           protocol: 'hls',
           priority: 0,
+          streamPriority: 0,
         },
       ],
     },

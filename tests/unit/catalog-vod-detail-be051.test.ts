@@ -97,7 +97,14 @@ describe('BE-051 GET /catalog/vod and /catalog/items/{id}', () => {
         durationSec: 100,
         artwork: { poster: null, banner: null },
         genres: ['Drama'],
-        streams: [{ sourceId: SRC_M3U, protocol: 'hls', priority: 1 }],
+        streams: [
+          {
+            sourceId: SRC_M3U,
+            protocol: 'hls',
+            priority: 1,
+            streamPriority: 0,
+          },
+        ],
       },
     ]);
     await repo.replaceSharedItems(PROVIDER, [
@@ -110,7 +117,14 @@ describe('BE-051 GET /catalog/vod and /catalog/items/{id}', () => {
         durationSec: 200,
         artwork: { poster: null, banner: null },
         genres: ['Drama'],
-        streams: [{ sourceId: SRC_PROP, protocol: 'dash', priority: 0 }],
+        streams: [
+          {
+            sourceId: SRC_PROP,
+            protocol: 'dash',
+            priority: 0,
+            streamPriority: 0,
+          },
+        ],
       },
     ]);
 
@@ -159,9 +173,11 @@ describe('BE-051 GET /catalog/vod and /catalog/items/{id}', () => {
       sourceId: SRC_PROP,
       limit: 50,
     });
+    // Shared Clash keeps account metadata but unions proprietary streams (BE-048).
     assert.deepEqual(fromProp.items.map((item) => item.title).sort(), [
       'Delta Mystery',
       'Gamma Action',
+      'Shared Clash',
     ]);
 
     const page1 = await list.execute({ accountId: ACCOUNT, limit: 2 });
@@ -311,7 +327,7 @@ describe('BE-051 GET /catalog/vod and /catalog/items/{id}', () => {
         durationSec: null,
         artwork: { poster: null, banner: null },
         genres: ['Drama'],
-        streams: [{ sourceId: SRC_M3U, protocol: null, priority: 1 }],
+        streams: [],
       },
     ]);
 
