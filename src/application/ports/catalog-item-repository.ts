@@ -41,6 +41,8 @@ export interface CatalogItemRepository {
 
   /**
    * Resolve one merged catalog item by contentId for the account.
+   * Account metadata wins on clash; playable stream refs are unioned and
+   * ordered by source priority then stream priority (BE-048 / US-04).
    * Returns null when missing from both account and shared indexes.
    */
   getById(input: {

@@ -3,7 +3,10 @@ import {
   buildCursorPage,
   type CursorPage,
 } from '../../domain/api/pagination.js';
-import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
+import {
+  mergeCatalogItemStreams,
+  type CatalogItem,
+} from '../../domain/catalog/catalog-item.js';
 import {
   CatalogVodError,
   compareCatalogVodItems,
@@ -14,8 +17,9 @@ import {
 } from '../../domain/catalog/catalog-vod.js';
 
 /**
- * Sprint 0 in-memory merged catalog index (BE-051).
- * Shared proprietary rows are visible to every account; account rows win on id clash.
+ * Sprint 0 in-memory merged catalog index (BE-051 / BE-048).
+ * Shared proprietary rows are visible to every account; account metadata wins
+ * on id clash, while playable stream refs are unioned for source failover.
  */
 export class InMemoryCatalogItemRepository implements CatalogItemRepository {
   private readonly byAccount = new Map<string, Map<string, CatalogItem>>();
@@ -64,17 +68,22 @@ export class InMemoryCatalogItemRepository implements CatalogItemRepository {
     readonly accountId: string;
     readonly contentId: string;
   }): Promise<CatalogItem | null> {
-    // Match listVod merge: later shared providers overwrite earlier ones;
-    // account-private rows always win.
     let found: CatalogItem | null = null;
     for (const provider of this.byProvider.values()) {
       const shared = provider.get(input.contentId);
-      if (shared !== undefined) {
-        found = shared;
+      if (shared === undefined) {
+        continue;
       }
+      found = found === null ? shared : mergeCatalogItemStreams(shared, found);
     }
     const account = this.byAccount.get(input.accountId)?.get(input.contentId);
-    return account ?? found;
+    if (account === undefined) {
+      return found;
+    }
+    if (found === null) {
+      return account;
+    }
+    return mergeCatalogItemStreams(account, found);
   }
 }
 
@@ -95,12 +104,20 @@ function mergeItems(
   const merged = new Map<string, CatalogItem>();
   for (const provider of providers) {
     for (const [id, item] of provider) {
-      merged.set(id, item);
+      const existing = merged.get(id);
+      merged.set(
+        id,
+        existing === undefined ? item : mergeCatalogItemStreams(item, existing),
+      );
     }
   }
   if (account !== undefined) {
     for (const [id, item] of account) {
-      merged.set(id, item);
+      const existing = merged.get(id);
+      merged.set(
+        id,
+        existing === undefined ? item : mergeCatalogItemStreams(item, existing),
+      );
     }
   }
   return [...merged.values()];
