@@ -10,6 +10,7 @@ import {
   type CatalogChannel,
   type CatalogChannelFilters,
 } from '../../domain/catalog/catalog-channel.js';
+import { matchesCatalogSearch } from '../../domain/catalog/catalog-search.js';
 
 /**
  * Sprint 0 in-memory merged channel index (BE-050).
@@ -60,6 +61,19 @@ export class InMemoryCatalogChannelRepository implements CatalogChannelRepositor
         ? (slice[slice.length - 1]?.contentId ?? null)
         : null;
     return buildCursorPage(slice, nextCursor);
+  }
+
+  async searchChannels(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+  }): Promise<readonly CatalogChannel[]> {
+    const merged = mergeChannels(
+      this.byAccount.get(input.accountId),
+      this.byProvider.values() as Iterable<Map<string, CatalogChannel>>,
+    );
+    return merged.filter((channel) =>
+      matchesCatalogSearch(channel.title, channel.genres, input.foldedQuery),
+    );
   }
 }
 

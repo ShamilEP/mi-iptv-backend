@@ -206,7 +206,7 @@ export const MVP_V1_OPERATIONS: readonly MvpOperation[] = [
     method: 'GET',
     path: '/api/v1/catalog/search',
     operationId: 'searchCatalog',
-    implemented: false,
+    implemented: true,
   },
   {
     method: 'GET',

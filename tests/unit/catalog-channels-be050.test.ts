@@ -4,6 +4,7 @@ import { GetCatalogItem } from '../../src/application/catalog/get-catalog-item.j
 import { ListCatalogChannels } from '../../src/application/catalog/list-catalog-channels.js';
 import { ListCatalogVod } from '../../src/application/catalog/list-catalog-vod.js';
 import { NormalizeCanonicalCatalog } from '../../src/application/catalog/normalize-canonical-catalog.js';
+import { SearchCatalog } from '../../src/application/catalog/search-catalog.js';
 import {
   catalogChannelsFromCanonical,
   withChannelFilterOverrides,
@@ -178,6 +179,7 @@ describe('BE-050 GET /catalog/channels', () => {
       listCatalogChannels: list,
       listCatalogVod: new ListCatalogVod(itemRepo),
       getCatalogItem: new GetCatalogItem(itemRepo),
+      searchCatalog: new SearchCatalog(repo, itemRepo),
     });
     const channelsRoute = routes.find(
       (route) => route.path === '/api/v1/catalog/channels',

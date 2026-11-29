@@ -54,4 +54,13 @@ export interface CatalogItemRepository {
     readonly accountId: string;
     readonly contentId: string;
   }): Promise<CatalogItem | null>;
+
+  /**
+   * Merge scopes and return VOD rows whose title or genre exact/prefix-matches
+   * the already-folded query (BE-052). Caller sorts and pages across types.
+   */
+  searchVod(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+  }): Promise<readonly CatalogItem[]>;
 }

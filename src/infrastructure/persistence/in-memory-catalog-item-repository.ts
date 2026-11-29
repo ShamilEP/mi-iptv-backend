@@ -7,6 +7,7 @@ import {
   mergeCatalogItemStreams,
   type CatalogItem,
 } from '../../domain/catalog/catalog-item.js';
+import { matchesCatalogSearch } from '../../domain/catalog/catalog-search.js';
 import {
   CatalogVodError,
   compareCatalogVodItems,
@@ -88,6 +89,21 @@ export class InMemoryCatalogItemRepository implements CatalogItemRepository {
       return account;
     }
     return mergeCatalogItemStreams(account, found);
+  }
+
+  async searchVod(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+  }): Promise<readonly CatalogItem[]> {
+    const merged = mergeItems(
+      this.byAccount.get(input.accountId),
+      this.byProvider.values() as Iterable<Map<string, CatalogItem>>,
+    );
+    return merged.filter(
+      (item) =>
+        (item.type === 'vod_movie' || item.type === 'vod_series') &&
+        matchesCatalogSearch(item.title, item.genres, input.foldedQuery),
+    );
   }
 }
 
