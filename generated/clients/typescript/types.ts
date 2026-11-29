@@ -336,6 +336,22 @@ export type PlaybackHistoryItem = {
   readonly "updatedAt": string;
 };
 
+export type ContinueWatchingItem = {
+  readonly "contentId": string;
+  readonly "type": "channel" | "vod_movie" | "vod_series";
+  readonly "title": string;
+  readonly "artwork": {
+  readonly "poster": string;
+  readonly "banner": string;
+};
+  readonly "positionSec": number;
+  readonly "durationSec": number;
+  readonly "progressPct": number;
+  readonly "sourceId": string;
+  readonly "lastPlayedAt": string;
+  readonly "syncVersion": number;
+};
+
 export type ParentalRestrictions = {
   readonly "kidMode": boolean;
   readonly "maxRating": string;

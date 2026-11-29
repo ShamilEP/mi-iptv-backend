@@ -48,6 +48,9 @@ async function buildApi() {
     routes: createSyncRoutes({
       upsertPlaybackState,
       listPlaybackHistory: new ListPlaybackHistory(playback, profiles),
+      listContinueWatching: {
+        execute: async () => ({ items: [] }),
+      } as never,
       listFavorites: new ListFavorites(favorites, profiles),
       setFavorite,
       getProfileSettings: get,

@@ -203,6 +203,11 @@ export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = [
   },
   {
     method: 'GET',
+    path: '/api/v1/sync/continue-watching',
+    operationId: 'listContinueWatching',
+  },
+  {
+    method: 'GET',
     path: '/api/v1/sync/favorites',
     operationId: 'listFavorites',
   },

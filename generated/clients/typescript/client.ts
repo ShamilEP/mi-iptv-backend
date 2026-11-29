@@ -195,6 +195,15 @@ export class MiIptvApiClient {
     return this.request("GET", `/api/v1/sync/playback-history`);
   }
 
+  /** List Continue Watching items for a profile */
+  listContinueWatching(query: {
+  readonly "limit"?: number;
+} = {}): Promise<{
+  readonly "items": ReadonlyArray<Types.ContinueWatchingItem>;
+}> {
+    return this.request("GET", this.buildPath(`/api/v1/sync/continue-watching`, query));
+  }
+
   /** Set or clear parental PIN */
   setParentalPin(id: string, body: Types.SetParentalPinRequest): Promise<Types.ProfilePublic> {
     return this.request("PUT", `/api/v1/profiles/${encodeURIComponent(id)}/pin`, { body });

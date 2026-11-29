@@ -133,6 +133,7 @@ describe('BE-064 source sync semantics', () => {
     const routes = createSyncRoutes({
       upsertPlaybackState: { execute: async () => ({}) } as never,
       listPlaybackHistory: { execute: async () => [] } as never,
+      listContinueWatching: { execute: async () => ({ items: [] }) } as never,
       listFavorites: { execute: async () => [] } as never,
       setFavorite: { execute: async () => ({}) } as never,
       getProfileSettings: { execute: async () => ({}) } as never,

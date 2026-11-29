@@ -253,6 +253,9 @@ function syncRouteDeps(
   return {
     upsertPlaybackState: upsert,
     listPlaybackHistory: new ListPlaybackHistory(playback, profiles),
+    listContinueWatching: {
+      execute: async () => ({ items: [] }),
+    } as never,
     listFavorites,
     setFavorite,
     getProfileSettings,

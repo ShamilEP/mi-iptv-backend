@@ -57,6 +57,7 @@ import { AcceptBatchedSyncEvents } from './application/sync/accept-batched-sync-
 import { GetProfileSettings } from './application/sync/get-profile-settings.js';
 import { GetSyncState } from './application/sync/get-sync-state.js';
 import { ListFavorites } from './application/sync/list-favorites.js';
+import { ListContinueWatching } from './application/sync/list-continue-watching.js';
 import { ListPlaybackHistory } from './application/sync/list-playback-history.js';
 import { NotifySyncStateChanged } from './application/sync/notify-sync-state-changed.js';
 import { SetFavorite } from './application/sync/set-favorite.js';
@@ -422,6 +423,12 @@ async function bootstrap(): Promise<void> {
     playbackSyncRepository,
     profileRepository,
   );
+  // BE-066: Home Continue Watching (filtered progress + catalog metadata).
+  const listContinueWatching = new ListContinueWatching(
+    playbackSyncRepository,
+    catalogItemRepository,
+    profileRepository,
+  );
 
   // BE-106: syncable profile settings (same LWW rules as favorites).
   const settingsSyncRepository = new InMemorySettingsSyncRepository(
@@ -616,6 +623,7 @@ async function bootstrap(): Promise<void> {
   for (const route of createSyncRoutes({
     upsertPlaybackState,
     listPlaybackHistory,
+    listContinueWatching,
     listFavorites,
     setFavorite,
     getProfileSettings,
