@@ -86,7 +86,7 @@ jobs:
 
       - name: Upload companion AAB
         if: steps.path.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: companion-android-aab
           path: ${{ steps.path.outputs.project_path }}/app/build/outputs/bundle/release/*.aab
@@ -167,7 +167,7 @@ jobs:
 
       - name: Upload IPA artifact
         if: steps.path.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: companion-ios-ipa
           path: |
