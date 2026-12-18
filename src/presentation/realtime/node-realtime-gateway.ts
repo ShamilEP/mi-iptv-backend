@@ -13,7 +13,9 @@ import type { Logger } from '../../application/ports/logger.js';
 import type { RealtimeDeviceBus } from '../../application/ports/realtime-device-bus.js';
 import type { RealtimeSessionStore } from '../../application/ports/realtime-session-store.js';
 import type { RealtimeGatewayConfig } from '../../config/realtime.js';
+import type { TlsEnforcementConfig } from '../../config/tls.js';
 import { toServerTimestamp } from '../../domain/api/server-clock.js';
+import { resolveForwardedProto } from '../http/forwarded-proto.js';
 import {
   REMOTE_COMMAND_ACK_KIND,
   REMOTE_COMMAND_KIND,
@@ -36,6 +38,8 @@ import {
 /**
  * Authenticated WSS upgrade at `/realtime` (BE-077 / ADR-007).
  * Uses Node built-in HTTP upgrade + RFC6455 framing (no third-party `ws` package).
+ * SEC-020: when TLS enforcement is on, upgrades require `X-Forwarded-Proto: https`
+ * (clients use `wss://` via the ALB HTTPS listener only).
  */
 export class NodeRealtimeGateway {
   private readonly registry: RealtimeConnectionRegistry;
@@ -49,6 +53,8 @@ export class NodeRealtimeGateway {
       readonly bus: RealtimeDeviceBus;
       readonly sessions: RealtimeSessionStore;
       readonly config: RealtimeGatewayConfig;
+      /** SEC-020: reject cleartext / non-HTTPS forwarded upgrades when set. */
+      readonly tls?: TlsEnforcementConfig;
       /** Optional: flush queued send-to-TV commands after handshake (BE-080). */
       readonly flushPendingCommands?: FlushPendingDeviceCommands;
       /** Optional: announce online/offline to account peers (BE-076). */
@@ -113,6 +119,19 @@ export class NodeRealtimeGateway {
     if (url.pathname !== '/realtime') {
       this.writeHttpError(socket, 404, 'NOT_FOUND', 'Not Found');
       return;
+    }
+
+    if (this.deps.tls?.enforceTls === true) {
+      const proto = resolveForwardedProto(req.headers);
+      if (proto !== 'https') {
+        this.writeHttpError(
+          socket,
+          403,
+          'TLS_REQUIRED',
+          'Realtime requires WSS (HTTPS) via the edge load balancer',
+        );
+        return;
+      }
     }
 
     if (this.draining) {

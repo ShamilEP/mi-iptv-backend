@@ -46,6 +46,7 @@ describe('INF-030 ALB edge (TLS, redirect, /health, WebSocket idle)', () => {
     assert.match(moduleVars, /default\s*=\s*3600/);
     assert.match(moduleOut, /websocket_support/);
     assert.match(moduleOut, /realtime_path\s*=\s*"\/realtime"/);
+    assert.match(moduleOut, /client_scheme\s*=\s*"wss"/);
     assert.match(design, /idle timeout|3600/i);
   });
 

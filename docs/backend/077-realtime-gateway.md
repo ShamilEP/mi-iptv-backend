@@ -9,6 +9,7 @@
 | Item | Behavior |
 | --- | --- |
 | Authenticated WSS | `GET /realtime` upgrade; Bearer (preferred) or `access_token` query; `deviceId` must match JWT claim |
+| TLS (SEC-020) | Clients use `wss://` only; when `ENFORCE_TLS`, upgrades require `X-Forwarded-Proto: https` |
 | Per-device channels | Redis Pub/Sub `dev:{deviceId}` (BE-078); clients may publish `event` only to their channel |
 | Remote commands | `kind:command` payloads validated/rate-limited and routed to `targetDeviceId` (BE-079); TV `kind:ack` routed back to the companion |
 | Heartbeat | JSON `{type:"heartbeat"}` or WS ping/pong refreshes `presence:{deviceId}` (~45s TTL) |

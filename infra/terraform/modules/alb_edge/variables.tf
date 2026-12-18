@@ -80,6 +80,11 @@ variable "enable_http2" {
 
 variable "ssl_policy" {
   type        = string
-  description = "TLS policy for the HTTPS listener (TLS 1.2+)."
+  description = "TLS policy for the HTTPS listener (SEC-020: TLS 1.3 preferred, TLS 1.2 minimum)."
   default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+
+  validation {
+    condition = can(regex("(?i)TLS13|TLS-1-2|FS-1-2", var.ssl_policy))
+    error_message = "ssl_policy must be an AWS ELB policy that allows TLS 1.2+ (prefer TLS 1.3 policies such as ELBSecurityPolicy-TLS13-1-2-2021-06)."
+  }
 }

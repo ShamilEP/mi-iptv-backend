@@ -7,6 +7,10 @@ import type {
   HttpUpgradeHandler,
 } from '../../application/ports/http-server.js';
 import type { Logger } from '../../application/ports/logger.js';
+import {
+  buildHstsHeaderValue,
+  type TlsEnforcementConfig,
+} from '../../config/tls.js';
 import { buildErrorEnvelope } from '../../domain/api/error-envelope.js';
 import { resolveTraceId } from '../../shared/trace-id.js';
 import type { ApiGateway } from './gateway/api-gateway.js';
@@ -19,6 +23,7 @@ import { matchRoutePath } from './match-route-path.js';
  *
  * When an `ApiGateway` is provided (BE-006), runs validation / JWT /
  * rate-limit hooks before the matched route handler.
+ * SEC-020: optional HSTS on every response when TLS enforcement is on.
  */
 export class NodeHttpServer implements HttpServer {
   private readonly routes: HttpRoute[] = [];
@@ -28,6 +33,7 @@ export class NodeHttpServer implements HttpServer {
   constructor(
     private readonly logger?: Logger,
     private readonly gateway?: ApiGateway,
+    private readonly tls?: TlsEnforcementConfig,
   ) {}
 
   register(route: HttpRoute): void {
@@ -249,7 +255,17 @@ export class NodeHttpServer implements HttpServer {
         : typeof body === 'string' && contentType.startsWith('text/plain')
           ? body
           : JSON.stringify(body);
-    res.writeHead(statusCode, { ...headers, 'x-trace-id': traceId });
+    const securityHeaders =
+      this.tls?.enforceTls === true
+        ? {
+            'strict-transport-security': buildHstsHeaderValue(this.tls),
+          }
+        : {};
+    res.writeHead(statusCode, {
+      ...headers,
+      ...securityHeaders,
+      'x-trace-id': traceId,
+    });
     res.end(payload);
   }
 }

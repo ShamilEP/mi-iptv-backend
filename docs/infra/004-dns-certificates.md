@@ -38,7 +38,7 @@ Both hostnames are SANs on **one** ACM certificate per environment (ALB can pres
 1. Terraform creates `aws_acm_certificate` (`DNS` validation) for `api.*` + `realtime.*`.
 2. Module writes Route 53 validation CNAMEs from `domain_validation_options`.
 3. `aws_acm_certificate_validation` completes issuance when nameservers are live.
-4. ACM **auto-renews** before expiry while DNS validation records remain; no manual renewal job in the backend.
+4. ACM **auto-renews** before expiry while DNS validation records remain; no manual renewal job in the backend (SEC-020 verifies this path).
 
 ### Alias records (INF-030)
 

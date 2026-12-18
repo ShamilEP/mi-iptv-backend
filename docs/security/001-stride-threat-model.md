@@ -47,7 +47,7 @@ Priority: **P0** (block ship / Critical backlog), **P1** (MVP High), **P2** (har
 | A-05 | Stolen refresh token reuse | S, E | P0 | Opaque refresh, hashed at rest, rotate + reuse detection, device-bound | **SEC-012**, **BE-025** (done) |
 | A-06 | Access token still valid after logout | E | P0 | Access deny-list + refresh revoke on logout; gateway must enforce deny-list | **BE-025** (done), **BE-006** |
 | A-07 | Password reset token theft / fixation | S, E | P0 | Short-lived single-use reset; invalidate sessions on confirm | **BE-026**, **BE-027** (deps open) |
-| A-08 | TLS strip / MITM of credentials | I, S | P0 | HTTPS/TLS 1.3 (1.2 min), HSTS, no clear HTTP API | **SEC-020** |
+| A-08 | TLS strip / MITM of credentials | I, S | P0 | HTTPS/TLS 1.3 (1.2 min), HSTS, no clear HTTP API | **SEC-020** (controls in `docs/security/020-tls-enforcement.md`) |
 
 ---
 
@@ -107,7 +107,7 @@ Ordered for Sprint 0 → MVP. Existing Done items stay as residual controls; ope
 | Priority | Mitigation theme | Primary tasks |
 | --- | --- | --- |
 | P0 | Gateway enforces JWT, deny-list, validation, global rate limits | **BE-006** |
-| P0 | TLS / WSS-only edge | **SEC-020** (deps INF-004/030) |
+| P0 | TLS / WSS-only edge | **SEC-020** (deps INF-004/030 — implemented) |
 | P0 | Authenticated realtime gateway + connection limits | **BE-077** |
 | P0 | Send-to-TV authz semantics | **BE-080** |
 | P0 | Sync state without credential leakage + tombstones | **BE-062** |

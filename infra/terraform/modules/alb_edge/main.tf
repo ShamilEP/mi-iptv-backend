@@ -1,5 +1,7 @@
-# INF-030 — Application Load Balancer edge: TLS termination, HTTP→HTTPS redirect,
-# /health checks, and WebSocket-friendly idle timeouts (Infra §2.2).
+# INF-030 / SEC-020 — Application Load Balancer edge: TLS termination (TLS 1.3 /
+# 1.2 min), HTTP→HTTPS redirect, /health checks, and WebSocket-friendly idle
+# timeouts (Infra §2.2; Security §3.1). Clients use https:// and wss:// only.
+# HSTS is emitted by the app (ALB cannot set response headers).
 #
 # Route 53 aliases live here (not in dns_acm) to avoid a Terraform cycle:
 # dns_acm issues the ACM cert → this module terminates TLS → aliases point at the ALB.
