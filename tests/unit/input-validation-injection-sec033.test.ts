@@ -106,7 +106,17 @@ describe('Input validation and injection (SEC-033)', () => {
     }
 
     const migrate = readFileSync(join(root, 'scripts/db-migrate.ts'), 'utf8');
-    assert.match(migrate, /spawnSync\(\s*'psql'/);
+    assert.match(migrate, /applyMigrations/);
+    assert.doesNotMatch(migrate, /spawnSync|exec(?:Sync)?/);
+
+    const apply = readFileSync(
+      join(root, 'src/infrastructure/db/apply-migrations.ts'),
+      'utf8',
+    );
+    assert.match(apply, /VALUES \(\$1, \$2, \$3\)/);
+
+    const seed = readFileSync(join(root, 'scripts/db-seed.ts'), 'utf8');
+    assert.match(seed, /spawnSync\(\s*'psql'/);
   });
 });
 

@@ -17,7 +17,7 @@ source SSRF gap called out against BE-041.
 | Parameterized queries | **Pass (ready)** | `RelationalDatabase.query(text, values?)`; `PgPoolRelationalDatabase` always binds via `pg` `values`. No runtime SQL yet (in-memory repos). Rule: future `Pg*` adapters must never string-build user input into SQL. |
 | URL & query validation | **Pass** | BE-041 `ValidateSourceUrl` on **create/update** + fetch/test/Xtream; gateway JSON Content-Type + body cap (BE-006); route allow-lists (QoE, sync batch). |
 | Output encoding (channel/title) | **Pass** | JSON `Content-Type` + `JSON.stringify`; `normalizeDisplayText` on M3U EXTINF, XMLTV titles, Xtream names, source display names. |
-| Command-injection checks | **Pass** | No `exec` / `shell: true` in `src/` or `scripts/`; migrate/seed use `spawnSync('psql', argv[])`. Locked by unit audit test. |
+| Command-injection checks | **Pass** | No `exec` / `shell: true` in `src/` or `scripts/`; migrate uses `pg` + parameterized ledger inserts; seed uses `spawnSync('psql', argv[])`. Locked by unit audit test. |
 
 ## Controls by layer
 
@@ -49,7 +49,8 @@ JSON transport remains the primary XSS mitigation for API clients; normalization
 
 | Script | Invocation |
 | --- | --- |
-| `scripts/db-migrate.ts` / `db-seed.ts` | `spawnSync('psql', [fixed args…])` — no shell |
+| `scripts/db-migrate.ts` / `apply-migrations.ts` | Approved `pg` client; ledger insert uses `$1,$2,$3` |
+| `scripts/db-seed.ts` | `spawnSync('psql', [fixed args…])` — no shell |
 | OpenAPI docs test | `spawnSync(process.execPath, …)` |
 
 Migration ledger SQL interpolates **repo-controlled** migration filenames/checksums only (regex-validated), never request input.

@@ -30,6 +30,8 @@ RUN groupadd --system --gid 10001 app \
 COPY --from=build --chown=app:app /app/package.json /app/package-lock.json ./
 COPY --from=build --chown=app:app /app/node_modules ./node_modules
 COPY --from=build --chown=app:app /app/dist ./dist
+# INF-024: versioned SQL for ECS migrate-before-deploy one-off tasks.
+COPY --chown=app:app db/migrations ./db/migrations
 
 USER app
 EXPOSE 3000

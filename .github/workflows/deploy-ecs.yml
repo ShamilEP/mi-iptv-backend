@@ -1,6 +1,7 @@
 name: Deploy ECS
 
 # INF-042 — reusable ECS Fargate deploy for DEV / QA / PROD.
+# INF-024 — migrate-before-deploy (ECS one-off task) then service update.
 # Environment protection rules gate PROD (required reviewers = manual approval).
 on:
   workflow_call:
@@ -19,6 +20,11 @@ on:
         type: string
         required: false
         default: /health
+      skip_migrate:
+        description: Skip DB migrate (app-only rollback when schema already compatible)
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: deploy-ecs-${{ inputs.target_env }}
@@ -52,6 +58,7 @@ jobs:
           echo "Skipping live ECS deploy for ${{ inputs.target_env }}."
           echo "Configure GitHub Environment vars: AWS_ROLE_ARN, ECS_CLUSTER_NAME, ECS_SERVICE_NAME, ECR_REGISTRY, ECR_REPOSITORY (optional HEALTH_BASE_URL)."
           echo "Would deploy image tag: ${{ steps.meta.outputs.image_tag }}"
+          echo "Would run migrate-before-deploy (INF-024) unless skip_migrate=true."
 
       - name: Configure AWS credentials (OIDC)
         if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
@@ -60,7 +67,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
-      - name: Render and register task definition
+      - name: Render task definitions (migrate + service)
         if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
         id: taskdef
         env:
@@ -102,6 +109,7 @@ jobs:
           if not found:
               if len(td.get("containerDefinitions", [])) == 1:
                   td["containerDefinitions"][0]["image"] = image
+                  container = td["containerDefinitions"][0]["name"]
               else:
                   raise SystemExit(f"container {container!r} not found in task definition")
           keep = [
@@ -112,32 +120,116 @@ jobs:
               "ephemeralStorage",
           ]
           out = {k: td[k] for k in keep if k in td and td[k] is not None}
-          with open("/tmp/task-def.json", "w", encoding="utf-8") as f:
-              json.dump(out, f)
-          print(f"Prepared task definition for image {image}")
-          PY
-          NEW_ARN=$(aws ecs register-task-definition \
-            --cli-input-json file:///tmp/task-def.json \
-            --query 'taskDefinition.taskDefinitionArn' \
-            --output text)
-          echo "task_definition_arn=${NEW_ARN}" >> "$GITHUB_OUTPUT"
-          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
 
-      - name: Update ECS service
-        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
+          # Service revision: image updated; keep healthCheck / default CMD.
+          with open("/tmp/task-def-service.json", "w", encoding="utf-8") as f:
+              json.dump(out, f)
+
+          # Migrate revision: same image/secrets/network roles; no healthCheck;
+          # command runs INF-024 migrate CLI (must not start the API server).
+          migrate = json.loads(json.dumps(out))
+          for c in migrate.get("containerDefinitions", []):
+              if c.get("name") == container:
+                  c["command"] = ["node", "dist/infrastructure/db/migrate-cli.js"]
+                  c.pop("healthCheck", None)
+                  break
+          with open("/tmp/task-def-migrate.json", "w", encoding="utf-8") as f:
+              json.dump(migrate, f)
+          print(f"Prepared service + migrate task definitions for image {image}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh:
+              gh.write(f"image={image}\n")
+              gh.write(f"container_name={container}\n")
+          PY
+
+      - name: Run DB migrations before deploy
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' && inputs.skip_migrate == false }}
         env:
           CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
           SERVICE: ${{ vars.ECS_SERVICE_NAME }}
-          TASK_DEF: ${{ steps.taskdef.outputs.task_definition_arn }}
+          CONTAINER_NAME: ${{ steps.taskdef.outputs.container_name }}
         run: |
           set -euo pipefail
+          MIGRATE_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file:///tmp/task-def-migrate.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+          echo "Registered migrate task definition: ${MIGRATE_ARN}"
+
+          aws ecs describe-services \
+            --cluster "$CLUSTER" \
+            --services "$SERVICE" \
+            --query 'services[0].networkConfiguration' \
+            --output json > /tmp/migrate-network.json
+
+          NETWORK_CFG=$(python3 - <<'PY'
+import json
+with open("/tmp/migrate-network.json", encoding="utf-8") as f:
+    net = json.load(f)["awsvpcConfiguration"]
+subnets = ",".join(net["subnets"])
+sgs = ",".join(net["securityGroups"])
+pub = net.get("assignPublicIp") or "DISABLED"
+print(
+    f"awsvpcConfiguration={{subnets=[{subnets}],securityGroups=[{sgs}],assignPublicIp={pub}}}"
+)
+PY
+)
+
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$MIGRATE_ARN" \
+            --launch-type FARGATE \
+            --network-configuration "$NETWORK_CFG" \
+            --query 'tasks[0].taskArn' \
+            --output text)
+          if [ -z "$TASK_ARN" ] || [ "$TASK_ARN" = "None" ]; then
+            echo "ecs run-task did not return a task ARN"
+            exit 1
+          fi
+          echo "Migrate task started: ${TASK_ARN}"
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK_ARN"
+
+          EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster "$CLUSTER" \
+            --tasks "$TASK_ARN" \
+            --query "tasks[0].containers[?name=='${CONTAINER_NAME}'].exitCode | [0]" \
+            --output text)
+          STOP_REASON=$(aws ecs describe-tasks \
+            --cluster "$CLUSTER" \
+            --tasks "$TASK_ARN" \
+            --query 'tasks[0].stoppedReason' \
+            --output text)
+          echo "Migrate exitCode=${EXIT_CODE} stoppedReason=${STOP_REASON}"
+          if [ "$EXIT_CODE" != "0" ]; then
+            echo "Migrate-before-deploy failed; refusing ECS service update (INF-024)."
+            exit 1
+          fi
+          echo "Migrations applied successfully before deploy."
+
+      - name: Skip DB migrations (explicit)
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' && inputs.skip_migrate == true }}
+        run: |
+          echo "skip_migrate=true — app-only deploy (use only when schema is already compatible; see deploy-rollback runbook)."
+
+      - name: Register service task definition and update ECS
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
+        id: deploy
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+        run: |
+          set -euo pipefail
+          NEW_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file:///tmp/task-def-service.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+          echo "task_definition_arn=${NEW_ARN}" >> "$GITHUB_OUTPUT"
           aws ecs update-service \
             --cluster "$CLUSTER" \
             --service "$SERVICE" \
-            --task-definition "$TASK_DEF" \
+            --task-definition "$NEW_ARN" \
             --force-new-deployment
           aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
-          echo "Service ${SERVICE} stable on ${TASK_DEF}"
+          echo "Service ${SERVICE} stable on ${NEW_ARN}"
 
       - name: Smoke health check
         if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' && vars.HEALTH_BASE_URL != '' }}

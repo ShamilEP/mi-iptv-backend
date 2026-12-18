@@ -27,6 +27,11 @@ on:
         type: string
         required: false
         default: ''
+      skip_migrate:
+        description: Skip DB migrate-before-deploy (app-only rollback when schema already compatible)
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -114,6 +119,7 @@ jobs:
     with:
       target_env: dev
       image_tag: ${{ needs.resolve-target.outputs.image_tag }}
+      skip_migrate: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_migrate || false }}
 
   deploy-qa:
     name: Deploy QA (automatic)
@@ -127,6 +133,7 @@ jobs:
     with:
       target_env: qa
       image_tag: ${{ needs.resolve-target.outputs.image_tag }}
+      skip_migrate: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_migrate || false }}
 
   deploy-prod:
     name: Deploy PROD (manual approval)
@@ -140,3 +147,4 @@ jobs:
     with:
       target_env: prod
       image_tag: ${{ needs.resolve-target.outputs.image_tag }}
+      skip_migrate: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_migrate || false }}

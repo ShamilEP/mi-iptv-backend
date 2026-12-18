@@ -15,14 +15,15 @@ Provide **versioned, backward-compatible** SQL migrations that can run from **CI
 | --- | --- |
 | Format | Numbered SQL files under `db/migrations/` (`NNN_description.sql`) |
 | Ledger | `public.schema_migrations` (version + checksum + applied_at) |
-| Runner | `scripts/db-migrate.ts` via **`psql`** + `DATABASE_URL` (no new npm DB driver yet) |
+| Runner | `scripts/db-migrate.ts` / `migrate-cli` via approved **`pg`** + `DATABASE_URL` |
 | Seeds | `db/seeds/{dev,qa}/*.sql` via `scripts/db-seed.ts` |
 | CI | PR job `migrations` — Postgres 16 service, migrate, then seed DEV + QA |
+| Deploy | INF-024 migrate-before-deploy (ECS one-off) before ECS service update |
 | Compatibility | Forward-only expand/contract; no destructive drops in the same release as the app that still needs the column |
 
-### Why `psql` (for now)
+### Why `pg`
 
-In-process SQL uses approved **`pg`** behind `RelationalDatabase` / `PgPoolRelationalDatabase` — see `docs/dev/proposed-packages-BE-007.md`. The migrator still shells out to `psql` (CI `postgresql-client`) + `DATABASE_URL`.
+In-process SQL uses approved **`pg`** behind `RelationalDatabase` / `PgPoolRelationalDatabase` — see `docs/dev/proposed-packages-BE-007.md`. The same client applies migrations in PR CI and in ECS migrate tasks (no `psql` required in the API image).
 
 ### Backward compatibility
 
@@ -56,7 +57,7 @@ Seeds are idempotent (`ON CONFLICT DO NOTHING`) and use placeholder password has
 - `003_missing_srs_tables.sql` (**BE-011**) adds favorites.`type`, `profile_settings`, and `sync_log` view — see `docs/backend/011-missing-srs-tables.md`.
 - `005_watch_history.sql` (**BE-105**) adds `app.watch_history` + `profiles.history_enabled` — see `docs/backend/105-watch-history.md`.
 - `006_catalog_large_playlist_indexes.sql` (**BE-054**) adds Home/Search partial indexes — see `docs/backend/054-large-playlists.md`.
-- **INF-024** wires migrate-before-deploy + rollback notes once deploy pipelines exist (INF-042).
+- **INF-024** — migrate-before-deploy + rollback notes: `docs/infra/024-db-migrations-pipeline.md`.
 
 ## Verification checklist (DoD)
 

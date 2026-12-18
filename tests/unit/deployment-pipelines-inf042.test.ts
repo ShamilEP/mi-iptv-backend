@@ -61,4 +61,9 @@ describe('INF-042 deployment pipelines', () => {
     assert.match(deployEcs, /environment:\s*\$\{\{\s*inputs\.target_env\s*\}\}/);
     assert.match(container, /release\/\*\*/);
   });
+
+  it('runs migrate-before-deploy inside ECS deploy (INF-024)', () => {
+    assert.match(deployEcs, /Run DB migrations before deploy/);
+    assert.match(design, /024-db-migrations-pipeline/);
+  });
 });
