@@ -57,6 +57,15 @@ export class NodeHttpServer implements HttpServer {
     });
   }
 
+  /** Bound port, including ephemeral `listen(0)`. */
+  listeningPort(): number {
+    const address = this.server?.address();
+    if (address !== null && typeof address === 'object') {
+      return address.port;
+    }
+    throw new Error('HTTP server is not listening');
+  }
+
   close(): Promise<void> {
     return new Promise((resolve, reject) => {
       if (!this.server) {
