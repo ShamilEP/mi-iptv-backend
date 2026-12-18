@@ -77,8 +77,29 @@ data "aws_iam_policy_document" "ci_permissions" {
       "ecs:ListTasks",
       "ecs:RegisterTaskDefinition",
       "ecs:UpdateService",
+      # INF-024: migrate-before-deploy one-off tasks against private RDS.
+      "ecs:RunTask",
+      "ecs:StopTask",
+      "ecs:TagResource",
     ]
     resources = ["*"]
+  }
+
+  statement {
+    sid    = "PassEcsTaskRoles"
+    effect = "Allow"
+    actions = [
+      "iam:PassRole",
+    ]
+    resources = [
+      "arn:aws:iam::*:role/${var.name_prefix}-ecs-execution",
+      "arn:aws:iam::*:role/${var.name_prefix}-ecs-task",
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["ecs-tasks.amazonaws.com"]
+    }
   }
 
   statement {

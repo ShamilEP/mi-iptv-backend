@@ -87,7 +87,7 @@ Quick CI path after a bad promote:
 2. `workflow_dispatch` on `deploy.yml` with `target_env` + that `image_tag`, **or** `aws ecs update-service` to the prior task-definition ARN.
 3. Confirm `/health` and ALB target health; do not re-promote the bad tag.
 
-Migrations remain forward-only (BE-007); see migration-aware section in the runbook. INF-024 will add migrate-before-deploy gates.
+Migrations remain forward-only (BE-007). **INF-024** runs migrate-before-deploy inside `deploy-ecs.yml` (ECS one-off task) before `update-service`; see [024-db-migrations-pipeline.md](./024-db-migrations-pipeline.md) and the migration-aware section in the runbook.
 
 ## Verification checklist (DoD)
 
