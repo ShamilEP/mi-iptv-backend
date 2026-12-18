@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { FanOutDeviceCommand } from '../../src/application/realtime/fan-out-device-command.js';
 import { RemoteCommandRateLimitGuard } from '../../src/application/realtime/remote-command-rate-limit-guard.js';
+import { RemoteCommandReplayGuard } from '../../src/application/realtime/remote-command-replay-guard.js';
 import { RouteRemoteCommand } from '../../src/application/realtime/route-remote-command.js';
 import { RouteRemoteCommandAck } from '../../src/application/realtime/route-remote-command-ack.js';
 import {
@@ -72,7 +73,14 @@ async function buildRouter(rateMax = 60) {
   const pending = new InMemoryRemoteCommandPendingStore();
   const redis = new InMemoryRedisClient();
   const rateLimit = new RemoteCommandRateLimitGuard(redis, rateMax, 10);
-  const route = new RouteRemoteCommand(devices, fanOut, rateLimit, pending);
+  const replay = new RemoteCommandReplayGuard(redis);
+  const route = new RouteRemoteCommand(
+    devices,
+    fanOut,
+    rateLimit,
+    pending,
+    replay,
+  );
   const routeAck = new RouteRemoteCommandAck(pending, fanOut);
   return { devices, bus, fanOut, pending, route, routeAck, redis };
 }
