@@ -69,7 +69,7 @@ Lean defaults already in the env root: single-AZ RDS micro, single-AZ Redis micr
 ## Module
 
 - `infra/terraform/modules/ci_oidc` — GitHub OIDC provider + `mi-iptv-ci-{env}` role
-- Wired **only** into `environments/dev` for this task (QA/PROD attach in INF-011 / INF-012)
+- Wired into `environments/dev` (INF-010); QA/PROD OIDC attach completed in INF-011 / INF-012
 
 ## Verification checklist (DoD) — mock complete
 

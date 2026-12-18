@@ -39,6 +39,8 @@ import {
  */
 export class NodeRealtimeGateway {
   private readonly registry: RealtimeConnectionRegistry;
+  private readonly sockets = new Map<string, Duplex>();
+  private draining = false;
 
   constructor(
     private readonly deps: {
@@ -64,6 +66,39 @@ export class NodeRealtimeGateway {
     );
   }
 
+  /** In-process active WebSocket count (INF-012 autoscaling metric). */
+  activeConnectionCount(): number {
+    return this.registry.totalCount();
+  }
+
+  isDraining(): boolean {
+    return this.draining;
+  }
+
+  /**
+   * Deploy / scale-in drain (INF-012): reject new upgrades, send CLOSE, wait for cleanup.
+   * Complements ECS `stopTimeout` so sockets leave cleanly before SIGKILL.
+   */
+  async drain(options?: { readonly timeoutMs?: number }): Promise<void> {
+    this.draining = true;
+    const timeoutMs = options?.timeoutMs ?? 90_000;
+    for (const [connectionId, socket] of this.sockets) {
+      try {
+        if (!socket.destroyed) {
+          socket.write(encodeWsFrame(WS_OPCODE_CLOSE, Buffer.alloc(0)));
+          socket.end();
+        }
+      } catch {
+        socket.destroy();
+      }
+      this.sockets.delete(connectionId);
+    }
+    const deadline = Date.now() + timeoutMs;
+    while (this.registry.totalCount() > 0 && Date.now() < deadline) {
+      await sleep(50);
+    }
+  }
+
   handleUpgrade(
     req: IncomingMessage,
     socket: Duplex,
@@ -77,6 +112,16 @@ export class NodeRealtimeGateway {
     const url = new URL(req.url ?? '/', `http://${host}`);
     if (url.pathname !== '/realtime') {
       this.writeHttpError(socket, 404, 'NOT_FOUND', 'Not Found');
+      return;
+    }
+
+    if (this.draining) {
+      this.writeHttpError(
+        socket,
+        503,
+        'SERVICE_UNAVAILABLE',
+        'Realtime gateway draining',
+      );
       return;
     }
 
@@ -138,6 +183,7 @@ export class NodeRealtimeGateway {
         deviceId: claims.deviceId,
         sessionId,
       });
+      this.sockets.set(connectionId, socket);
 
       await this.deps.sessions.save(
         {
@@ -219,6 +265,7 @@ export class NodeRealtimeGateway {
 
       const cleanup = () => {
         unsubscribe();
+        this.sockets.delete(connectionId);
         const removed = this.registry.unregister(connectionId);
         if (removed) {
           void this.deps.presence.markDisconnected(
@@ -421,4 +468,10 @@ function readBearer(req: IncomingMessage): string | null {
   const match = /^Bearer\s+(.+)$/i.exec(value);
   const token = match?.[1]?.trim();
   return token !== undefined && token.length > 0 ? token : null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

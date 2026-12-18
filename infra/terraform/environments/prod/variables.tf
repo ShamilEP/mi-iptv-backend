@@ -156,3 +156,80 @@ variable "enable_cost_allocation_tags" {
   description = "Activate Project/Environment/CostCenter cost allocation tags."
   default     = true
 }
+
+# INF-012 — GitHub OIDC CI role for tag-gated PROD deploys
+variable "github_org" {
+  type        = string
+  description = "GitHub org/user trusted by mi-iptv-ci-prod."
+  default     = "mi-iptv"
+}
+
+variable "github_repo" {
+  type        = string
+  description = "GitHub repo trusted by mi-iptv-ci-prod."
+  default     = "mi-iptv-backend"
+}
+
+variable "create_github_oidc_provider" {
+  type        = bool
+  description = "Create account-level GitHub OIDC provider (once per account)."
+  default     = true
+}
+
+# INF-012 — ECS Fargate autoscaling (Infra §2.2 / NFR-014)
+variable "api_container_image" {
+  type        = string
+  description = "Optional override for API image URI; default ECR :latest."
+  default     = null
+  nullable    = true
+}
+
+variable "ecs_cpu" {
+  type    = number
+  default = 512
+}
+
+variable "ecs_memory" {
+  type    = number
+  default = 1024
+}
+
+variable "ecs_desired_count" {
+  type    = number
+  default = 1
+}
+
+variable "ecs_min_capacity" {
+  type        = number
+  description = "Autoscaling floor (Infra §2.2)."
+  default     = 1
+}
+
+variable "ecs_max_capacity" {
+  type        = number
+  description = "Autoscaling ceiling (Infra §2.2)."
+  default     = 5
+}
+
+variable "ecs_cpu_target_utilization" {
+  type        = number
+  description = "Scale when average CPU exceeds this percent."
+  default     = 70
+}
+
+variable "ecs_websocket_target_connections" {
+  type        = number
+  description = "Scale when average ActiveWebSocketConnections per task exceeds this."
+  default     = 200
+}
+
+variable "ecs_stop_timeout_seconds" {
+  type        = number
+  description = "Container stopTimeout for SIGTERM WebSocket drain on deploy."
+  default     = 120
+}
+
+variable "api_log_retention_days" {
+  type    = number
+  default = 30
+}

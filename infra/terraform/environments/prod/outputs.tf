@@ -201,3 +201,87 @@ output "cost_anomaly_monitor_arn" {
 output "cost_allocation_tag_keys" {
   value = module.cost_budgets.cost_allocation_tag_keys
 }
+
+output "ci_role_arn" {
+  value = module.ci_oidc.role_arn
+}
+
+output "ci_role_name" {
+  value = module.ci_oidc.role_name
+}
+
+output "ecs_cluster_name" {
+  value = module.ecs_api.cluster_name
+}
+
+output "ecs_cluster_arn" {
+  value = module.ecs_api.cluster_arn
+}
+
+output "ecs_service_name" {
+  value = module.ecs_api.service_name
+}
+
+output "ecs_service_arn" {
+  value = module.ecs_api.service_arn
+}
+
+output "ecs_task_definition_arn" {
+  value = module.ecs_api.task_definition_arn
+}
+
+output "ecs_autoscaling_min_capacity" {
+  value = module.ecs_api.autoscaling_min_capacity
+}
+
+output "ecs_autoscaling_max_capacity" {
+  value = module.ecs_api.autoscaling_max_capacity
+}
+
+output "ecs_cpu_target_utilization" {
+  value = module.ecs_api.cpu_target_utilization
+}
+
+output "ecs_websocket_target_connections" {
+  value = module.ecs_api.websocket_target_connections_per_task
+}
+
+output "ecs_websocket_metric_namespace" {
+  value = module.ecs_api.websocket_metric_namespace
+}
+
+output "ecs_websocket_metric_name" {
+  value = module.ecs_api.websocket_metric_name
+}
+
+output "ecs_stop_timeout_seconds" {
+  value = module.ecs_api.stop_timeout_seconds
+}
+
+output "api_log_group_name" {
+  value = module.ecs_api.api_log_group_name
+}
+
+# Contract consumed by deploy / ops (INF-012).
+output "environment_contract" {
+  value = {
+    environment       = "prod"
+    purpose           = "user_facing_autoscaled"
+    account           = "mi-iptv-prod"
+    app_env           = "prod"
+    api_hostname      = module.dns_acm.api_hostname
+    realtime_hostname = module.dns_acm.realtime_hostname
+    health_path       = "/health"
+    ci_role_arn       = module.ci_oidc.role_arn
+    ecs_cluster_name  = module.ecs_api.cluster_name
+    ecs_service_name  = module.ecs_api.service_name
+    ecs_min_capacity  = module.ecs_api.autoscaling_min_capacity
+    ecs_max_capacity  = module.ecs_api.autoscaling_max_capacity
+    cpu_target_pct    = module.ecs_api.cpu_target_utilization
+    websocket_target  = module.ecs_api.websocket_target_connections_per_task
+    stop_timeout_s    = module.ecs_api.stop_timeout_seconds
+    api_log_group     = module.ecs_api.api_log_group_name
+    ecr_repository_url = module.ecr.repository_url
+    vpc_id            = module.network.vpc_id
+  }
+}
