@@ -79,6 +79,7 @@ import { loadM3uParserLimits } from './config/m3u-parser.js';
 import { loadXmltvParserLimits } from './config/xmltv-parser.js';
 import { loadPasswordHashParams } from './config/password-hashing.js';
 import { loadRealtimeGatewayConfig } from './config/realtime.js';
+import { loadSourceCircuitBreakerLimits } from './config/source-circuit-breaker.js';
 import { loadSourceHttpGuardConfig } from './config/source-http-guard.js';
 import { createIoredisRedisClientFromUrl } from './infrastructure/cache/ioredis-redis-client.js';
 import { InMemoryRedisClient } from './infrastructure/cache/in-memory-redis-client.js';
@@ -94,7 +95,9 @@ import {
 } from './infrastructure/crypto/aes256-gcm-source-credential-cipher.js';
 import { NodeRs256AccessTokenService } from './infrastructure/crypto/node-rs256-access-token-service.js';
 import { OpaqueRefreshTokenService } from './infrastructure/crypto/opaque-refresh-token-service.js';
+import { CircuitBreakingSourceHttpClient } from './infrastructure/http/circuit-breaking-source-http-client.js';
 import { NodeSourceHttpClient } from './infrastructure/http/node-source-http-client.js';
+import { InMemorySourceCircuitBreaker } from './infrastructure/resilience/in-memory-source-circuit-breaker.js';
 import { JsonConsoleLogger } from './infrastructure/logging/json-console-logger.js';
 import { NodeDnsResolver } from './infrastructure/net/node-dns-resolver.js';
 import { InMemoryAccountRepository } from './infrastructure/persistence/in-memory-account-repository.js';
@@ -277,8 +280,16 @@ async function bootstrap(): Promise<void> {
   const normalizeCanonicalCatalog = new NormalizeCanonicalCatalog();
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
   const sourceHttpGuard = loadSourceHttpGuardConfig(process.env);
+  // BE-056: per-hostname circuit breaker + existing hop timeouts for M3U/Xtream/proprietary.
+  const sourceCircuitLimits = loadSourceCircuitBreakerLimits(process.env);
+  const sourceCircuitBreaker = new InMemorySourceCircuitBreaker(
+    sourceCircuitLimits,
+  );
   const validateSourceUrl = new ValidateSourceUrl(new NodeDnsResolver());
-  const sourceHttpClient = new NodeSourceHttpClient();
+  const sourceHttpClient = new CircuitBreakingSourceHttpClient(
+    new NodeSourceHttpClient(),
+    sourceCircuitBreaker,
+  );
   const fetchSourceUrlSafely = new FetchSourceUrlSafely(
     validateSourceUrl,
     sourceHttpClient,
@@ -795,6 +806,9 @@ async function bootstrap(): Promise<void> {
     sourceHttpMaxRedirects: sourceHttpGuard.maxRedirects,
     sourceHttpMaxResponseBytes: sourceHttpGuard.maxResponseBytes,
     sourceHttpTimeoutMs: sourceHttpGuard.timeoutMs,
+    sourceCircuitFailureThreshold: sourceCircuitLimits.failureThreshold,
+    sourceCircuitOpenMs: sourceCircuitLimits.openDurationMs,
+    sourceCircuitBreakerReady: Boolean(sourceCircuitBreaker),
     sourceUrlGuardReady: Boolean(fetchSourceUrlSafely),
     m3uParserMaxBytes: m3uParserLimits.maxBytes,
     m3uParserMaxEntries: m3uParserLimits.maxEntries,

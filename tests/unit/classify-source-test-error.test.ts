@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { classifySourceTestError } from '../../src/application/sources/classify-source-test-error.js';
 import { M3uParseError } from '../../src/domain/catalog/m3u-parse-error.js';
 import { XtreamError } from '../../src/domain/catalog/xtream-error.js';
+import { SourceCircuitOpenError } from '../../src/domain/sources/source-circuit-open-error.js';
 import { SsrfGuardError } from '../../src/domain/sources/ssrf-guard-error.js';
 
 describe('classifySourceTestError', () => {
@@ -26,6 +27,10 @@ describe('classifySourceTestError', () => {
       classifySourceTestError(new M3uParseError('p', 'M3U_PARSE_FAILED'))
         .reason,
       'invalid_playlist',
+    );
+    assert.equal(
+      classifySourceTestError(new SourceCircuitOpenError('host', 1000)).reason,
+      'unreachable',
     );
   });
 });

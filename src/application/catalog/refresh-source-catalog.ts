@@ -5,6 +5,7 @@ import type { M3uEntry } from '../../domain/catalog/m3u-entry.js';
 import type { XtreamCatalogSnapshot } from '../../domain/catalog/xtream-catalog.js';
 import { DomainError } from '../../domain/shared/domain-error.js';
 import type { UserSource } from '../../domain/sources/user-source.js';
+import { resolveSourceFailureStatus } from '../../domain/sources/source-failure-status.js';
 import type { AccountSyncClock } from '../ports/account-sync-clock.js';
 import type { CatalogChannelRepository } from '../ports/catalog-channel-repository.js';
 import type { CatalogItemRepository } from '../ports/catalog-item-repository.js';
@@ -199,7 +200,7 @@ export class RefreshSourceCatalog {
       const changeSeq = await this.syncClock.nextChangeSeq(input.accountId);
       const saved = await this.sources.save({
         ...existing,
-        status: 'error',
+        status: resolveSourceFailureStatus(existing.lastIngestedAt),
         statusReason: classified.reason,
         syncVersion: existing.syncVersion + 1,
         changeSeq,
