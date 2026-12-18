@@ -1,0 +1,52 @@
+{
+  "apiVersion": "1",
+  "accessTokenEnv": "QA_MOCK_CATALOG_ACCESS_TOKEN",
+  "defaultAccessToken": "qa-mock-catalog-token",
+  "channels": [
+    {
+      "id": "qa-ch-news",
+      "name": "QA Catalog News",
+      "number": 101,
+      "logoUrl": "https://cdn.qa.mi-iptv.example/logos/catalog-news.png",
+      "group": "News",
+      "genres": ["news"],
+      "streamUrl": "https://cdn.qa.mi-iptv.example/streams/catalog-news/index.m3u8",
+      "protocol": "hls"
+    },
+    {
+      "id": "qa-ch-sports",
+      "name": "QA Catalog Sports",
+      "number": 201,
+      "logoUrl": "https://cdn.qa.mi-iptv.example/logos/catalog-sports.png",
+      "group": "Sports",
+      "genres": ["sports"],
+      "streamUrl": "https://cdn.qa.mi-iptv.example/streams/catalog-sports/index.m3u8",
+      "protocol": "hls"
+    }
+  ],
+  "movies": [
+    {
+      "id": "qa-movie-1",
+      "title": "QA Sample Movie",
+      "synopsis": "Fixture VOD title for staging contract tests.",
+      "posterUrl": "https://cdn.qa.mi-iptv.example/posters/movie-1.png",
+      "bannerUrl": "https://cdn.qa.mi-iptv.example/banners/movie-1.png",
+      "genres": ["drama"],
+      "year": 2024,
+      "durationSeconds": 5400,
+      "streamUrl": "https://cdn.qa.mi-iptv.example/vod/movie-1/index.m3u8",
+      "protocol": "hls"
+    }
+  ],
+  "series": [
+    {
+      "id": "qa-series-1",
+      "title": "QA Sample Series",
+      "synopsis": "Fixture series container for staging contract tests.",
+      "posterUrl": "https://cdn.qa.mi-iptv.example/posters/series-1.png",
+      "bannerUrl": "https://cdn.qa.mi-iptv.example/banners/series-1.png",
+      "genres": ["sci-fi"],
+      "year": 2025
+    }
+  ]
+}
