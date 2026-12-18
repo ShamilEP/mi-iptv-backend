@@ -40,13 +40,15 @@ Provide an **Amazon ECR** repository per environment, freeze the **multi-stage /
 
 `.github/workflows/container-image.yml`
 
-1. Trigger: `push` to `main` / `develop`, `workflow_dispatch`.
+1. Trigger: `push` to `main` / `develop` / `release/**` / tags `v*`, `workflow_dispatch`, or `workflow_call` from deploy.
 2. Build `mi-iptv-backend` from `Dockerfile`.
 3. Trivy image scan (`HIGH,CRITICAL`, fail closed).
 4. If `ECR_REGISTRY` + AWS OIDC role are configured: login, tag, **push**.
 5. If registry vars are absent (Sprint 0 mock): scan still runs; push step is skipped with a clear notice.
 
-Full app packaging (APK/IPA) is **INF-041** (`docs/infra/041-build-package-workflows.md`); Docker packaging is reused via `workflow_call`. Deploy pipelines that consume the image remain **INF-042**.
+Floating env tags: `develop`→`dev`, `release/**`→`qa`, `main` or version tags→`prod` (or `deploy_environment` input from INF-042). Default repository name `mi-iptv-{env}-api`. Optional per-env repository variables `AWS_ROLE_ARN_{DEV,QA,PROD}` / `ECR_REGISTRY_*` for multi-account push without gating the build on PROD Environment approval.
+
+Full app packaging (APK/IPA) is **INF-041** (`docs/infra/041-build-package-workflows.md`); Docker packaging is reused via `workflow_call`. Deploy pipelines that consume the image: **INF-042** (`docs/infra/042-deployment-pipelines.md`).
 
 ## Module
 

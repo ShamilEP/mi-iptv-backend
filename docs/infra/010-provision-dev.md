@@ -84,3 +84,4 @@ Lean defaults already in the env root: single-AZ RDS micro, single-AZ Redis micr
 2. Set real `github_org` / `github_repo` on the CI OIDC module.
 3. After INF-005 / INF-030: push image, attach ALB, create ECS service desired_count=1.
 4. Point INF-040+ workflows at `mi-iptv-ci-dev` and `api.dev…` health checks.
+5. Wire GitHub Environment `dev` vars for **INF-042** (`docs/infra/042-deployment-pipelines.md`) so `develop` auto-deploys.

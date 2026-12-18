@@ -92,3 +92,4 @@ Production-like defaults already in the env root: Multi-AZ RDS `db.t4g.small`, M
 3. Run `npm run mock:qa` (or `Dockerfile.qa-mocks`) beside the API until mocks are scheduled on ECS.
 4. After INF-030: attach ALB, create ECS services, point DNS for API + mock hostnames.
 5. Point release pipelines at `mi-iptv-ci-qa` and `api.qa…` health checks.
+6. Wire GitHub Environment `qa` vars for **INF-042** (`docs/infra/042-deployment-pipelines.md`) so `release/mvp` auto-deploys.

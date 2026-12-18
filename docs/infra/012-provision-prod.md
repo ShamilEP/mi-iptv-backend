@@ -98,3 +98,4 @@ Clients reconnect via resume token (BE-077) after the replacement task is health
 2. Push a non-root image (INF-005) and set `api_container_image` or promote `:latest`.
 3. INF-030 wires ALB target group + DNS aliases + WS idle timeout; confirm healthy targets after apply.
 4. Point version-tag deploy workflows at `mi-iptv-ci-prod` and verify scale-out on load + drain on rolling deploy.
+5. Wire GitHub Environment `prod` (required reviewers) for **INF-042** (`docs/infra/042-deployment-pipelines.md`) so `v2.0.x-mvp` tags wait for manual approval.
