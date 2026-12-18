@@ -1,0 +1,33 @@
+{
+  "environment": "qa",
+  "purpose": "staging_contract_validation",
+  "description": "Mock IPTV sources and proprietary catalog for QA/Staging (INF-011). Tokens here are fixtures only — not production secrets.",
+  "sources": [
+    {
+      "id": "qa-m3u-small",
+      "type": "m3u",
+      "name": "QA Small Playlist",
+      "path": "/playlists/small.m3u",
+      "notes": "Two-channel smoke playlist"
+    },
+    {
+      "id": "qa-m3u-mixed",
+      "type": "m3u",
+      "name": "QA Mixed Groups",
+      "path": "/playlists/mixed-groups.m3u",
+      "notes": "Multi-group playlist for filter/contract tests"
+    },
+    {
+      "id": "qa-proprietary-catalog",
+      "type": "proprietary",
+      "name": "QA Mock Provider Catalog",
+      "path": "/v1",
+      "auth": {
+        "scheme": "bearer",
+        "tokenEnv": "QA_MOCK_CATALOG_ACCESS_TOKEN",
+        "defaultToken": "qa-mock-catalog-token"
+      },
+      "notes": "Frozen PRD-002 / BE-046 contract mock"
+    }
+  ]
+}

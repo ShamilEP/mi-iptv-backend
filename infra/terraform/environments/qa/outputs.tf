@@ -201,3 +201,65 @@ output "cost_anomaly_monitor_arn" {
 output "cost_allocation_tag_keys" {
   value = module.cost_budgets.cost_allocation_tag_keys
 }
+
+output "ci_role_arn" {
+  value = module.ci_oidc.role_arn
+}
+
+output "ci_role_name" {
+  value = module.ci_oidc.role_name
+}
+
+output "ecs_cluster_name" {
+  value = aws_ecs_cluster.qa.name
+}
+
+output "api_log_group" {
+  value = aws_cloudwatch_log_group.api.name
+}
+
+output "qa_mocks_log_group" {
+  value = aws_cloudwatch_log_group.qa_mocks.name
+}
+
+output "mock_sources_hostname" {
+  value = var.mock_sources_hostname
+}
+
+output "mock_catalog_hostname" {
+  value = var.mock_catalog_hostname
+}
+
+# Contract consumed by QA/Staging pipelines and local mock stack (INF-011).
+output "environment_contract" {
+  value = {
+    environment = "qa"
+    purpose     = "staging_contract_validation"
+    account     = "mi-iptv-qa"
+    app_env     = "qa"
+    api_hostname      = module.dns_acm.api_hostname
+    realtime_hostname = module.dns_acm.realtime_hostname
+    health_path       = "/health"
+    ci_role_arn       = module.ci_oidc.role_arn
+    ecs_cluster_name  = aws_ecs_cluster.qa.name
+    api_log_group     = aws_cloudwatch_log_group.api.name
+    qa_mocks_log_group = aws_cloudwatch_log_group.qa_mocks.name
+    ecr_repository_url = module.ecr.repository_url
+    vpc_id            = module.network.vpc_id
+    db_multi_az       = module.rds_postgres.multi_az
+    redis_multi_az    = module.elasticache_redis.multi_az
+    mock_sources = {
+      hostname           = var.mock_sources_hostname
+      local_base_url     = "http://localhost:4090"
+      playlists          = ["/playlists/small.m3u", "/playlists/mixed-groups.m3u"]
+      sources_manifest   = "/sources"
+    }
+    mock_proprietary_catalog = {
+      hostname       = var.mock_catalog_hostname
+      local_base_url = "http://localhost:4090"
+      accept         = "application/vnd.mi-iptv.catalog.v1+json"
+      token_env      = "QA_MOCK_CATALOG_ACCESS_TOKEN"
+      paths          = ["/v1/session", "/v1/channels", "/v1/movies", "/v1/series"]
+    }
+  }
+}

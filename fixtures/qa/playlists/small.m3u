@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="qa-news-1" tvg-name="QA News One" tvg-logo="https://cdn.qa.mi-iptv.example/logos/news-one.png" group-title="News",QA News One
+https://cdn.qa.mi-iptv.example/streams/news-one/index.m3u8
+#EXTINF:-1 tvg-id="qa-sports-1" tvg-name="QA Sports" tvg-logo="https://cdn.qa.mi-iptv.example/logos/sports.png" group-title="Sports",QA Sports
+https://cdn.qa.mi-iptv.example/streams/sports/index.m3u8
