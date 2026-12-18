@@ -6,6 +6,18 @@ module "naming_tags" {
   cost_center = var.cost_center
 }
 
+# INF-012 — CI identity for PROD (manual tag-gated deploys); no long-lived access keys.
+module "ci_oidc" {
+  source = "../../modules/ci_oidc"
+
+  name_prefix          = module.naming_tags.name_prefix
+  tags                 = module.naming_tags.tags
+  environment          = "prod"
+  github_org           = var.github_org
+  github_repo          = var.github_repo
+  create_oidc_provider = var.create_github_oidc_provider
+}
+
 module "network" {
   source = "../../modules/network"
 

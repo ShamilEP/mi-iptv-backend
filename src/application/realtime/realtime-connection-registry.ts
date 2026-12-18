@@ -81,6 +81,11 @@ export class RealtimeConnectionRegistry {
   countForAccount(accountId: string): number {
     return this.byAccount.get(accountId) ?? 0;
   }
+
+  /** Active connections on this process (INF-012 autoscaling / drain). */
+  totalCount(): number {
+    return this.byConnection.size;
+  }
 }
 
 function deviceKey(accountId: string, deviceId: string): string {

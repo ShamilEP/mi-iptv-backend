@@ -127,6 +127,10 @@ import { StaticCredentialEncryptionKeyCatalog } from './infrastructure/secrets/s
 import { StaticKmsKeyResolver } from './infrastructure/secrets/static-kms-key-resolver.js';
 import { createApiGateway } from './presentation/http/gateway/api-gateway.js';
 import { NodeHttpServer } from './presentation/http/node-http-server.js';
+import {
+  buildActiveWebsocketConnectionsEmf,
+  resolveWebsocketMetricDimensions,
+} from './infrastructure/observability/cloudwatch-emf.js';
 import { NodeRealtimeGateway } from './presentation/realtime/node-realtime-gateway.js';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -734,6 +738,68 @@ async function bootstrap(): Promise<void> {
   }
 
   await httpServer.listen(config.port);
+
+  // INF-012: emit ActiveWebSocketConnections EMF when running under ECS (autoscaling).
+  const websocketMetricDims = resolveWebsocketMetricDimensions(process.env);
+  let websocketMetricTimer: ReturnType<typeof setInterval> | undefined;
+  if (websocketMetricDims !== null) {
+    const publishWebsocketMetric = (): void => {
+      process.stdout.write(
+        `${buildActiveWebsocketConnectionsEmf({
+          environment: websocketMetricDims.environment,
+          clusterName: websocketMetricDims.clusterName,
+          serviceName: websocketMetricDims.serviceName,
+          activeConnections: realtimeGateway.activeConnectionCount(),
+        })}\n`,
+      );
+    };
+    publishWebsocketMetric();
+    websocketMetricTimer = setInterval(publishWebsocketMetric, 60_000);
+    websocketMetricTimer.unref();
+  }
+
+  // INF-012: graceful WebSocket drain on deploy / scale-in (ECS stopTimeout ≥ drain).
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    if (websocketMetricTimer !== undefined) {
+      clearInterval(websocketMetricTimer);
+    }
+    logger.info('Graceful shutdown started', {
+      trace_id: null,
+      account_id: null,
+      signal,
+      activeWebSockets: realtimeGateway.activeConnectionCount(),
+    });
+    try {
+      await realtimeGateway.drain({ timeoutMs: 90_000 });
+      await httpServer.close();
+      logger.info('Graceful shutdown complete', {
+        trace_id: null,
+        account_id: null,
+        signal,
+      });
+      process.exit(0);
+    } catch (error: unknown) {
+      logger.error('Graceful shutdown failed', {
+        trace_id: null,
+        account_id: null,
+        signal,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
+      process.exit(1);
+    }
+  };
+  process.once('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+  process.once('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+
   logger.info('Mi IPTV backend listening', {
     trace_id: null,
     account_id: null,

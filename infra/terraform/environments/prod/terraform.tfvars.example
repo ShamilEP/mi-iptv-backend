@@ -1,0 +1,25 @@
+# Copy to terraform.tfvars locally for live apply (never commit real secrets).
+# INF-012 — PROD environment with ECS Fargate autoscaling 1–5.
+
+aws_region  = "us-east-1"
+project     = "mi-iptv"
+cost_center = "mi-iptv-mvp"
+vpc_cidr    = "10.30.0.0/16"
+app_port    = 3000
+
+github_org  = "mi-iptv"
+github_repo = "mi-iptv-backend"
+
+# Autoscaling (Infra §2.2)
+ecs_min_capacity               = 1
+ecs_max_capacity               = 5
+ecs_cpu_target_utilization     = 70
+ecs_websocket_target_connections = 200
+ecs_stop_timeout_seconds       = 120
+
+# Optional pinned image (otherwise ECR :latest):
+# api_container_image = "000000000003.dkr.ecr.us-east-1.amazonaws.com/mi-iptv-prod-api:v2.0.0-mvp"
+
+# After INF-030 ALB exists, set these to create api/realtime alias records:
+# alb_dns_name = "dualstack.mi-iptv-prod-alb-....elb.amazonaws.com"
+# alb_zone_id  = "Z35SXDOTRQ7X7K"
