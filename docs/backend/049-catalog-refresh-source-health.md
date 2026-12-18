@@ -17,7 +17,7 @@ availability on `GET /sources`.
 | On-demand | `POST /api/v1/sources/{id}/refresh` (optional `{ force: true }`) |
 | Scheduled | In-process interval → `RefreshDueSourceCatalogs` for due M3U/Xtream rows |
 | Change detection | SHA-256 `contentHash` on the source row; unchanged payload skips index rewrite |
-| Account indexes | When hash changes, replace this source’s bindings and merge into the existing account index (siblings kept) |
+| Account indexes | When hash changes, merge this source in batches (BE-054) into the existing account index (siblings kept) |
 | Health | Success → `status: ok`, `itemCount`, `lastIngestedAt`; failure → `status: error` + classified reason (catalog kept) |
 | Availability | `catalogStatus`: `pending` \| `ready` \| `stale` \| `error` derived for FR-024 |
 | Secrets | Responses never include URIs from streams, credentials, or ciphertext |

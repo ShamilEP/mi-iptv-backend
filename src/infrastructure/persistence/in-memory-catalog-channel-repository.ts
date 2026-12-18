@@ -10,21 +10,37 @@ import {
   type CatalogChannel,
   type CatalogChannelFilters,
 } from '../../domain/catalog/catalog-channel.js';
-import { matchesCatalogSearch } from '../../domain/catalog/catalog-search.js';
+import { forEachCatalogIngestBatch } from '../../domain/catalog/catalog-ingest-batch.js';
+import {
+  buildCatalogSearchIndex,
+  iterateIndexedSearch,
+  pageSortedValues,
+  type CatalogSearchIndex,
+} from '../../domain/catalog/catalog-search-index.js';
+
+type ChannelSnapshot = {
+  readonly epoch: string;
+  readonly index: CatalogSearchIndex<CatalogChannel>;
+};
 
 /**
- * Sprint 0 in-memory merged channel index (BE-050).
+ * Sprint 0 in-memory merged channel index (BE-050 / BE-054).
  * Shared proprietary rows are visible to every account; account rows win on id clash.
+ * List and search read a title/genre index cached until the next write.
  */
 export class InMemoryCatalogChannelRepository implements CatalogChannelRepository {
   private readonly byAccount = new Map<string, Map<string, CatalogChannel>>();
   private readonly byProvider = new Map<string, Map<string, CatalogChannel>>();
+  private readonly accountEpoch = new Map<string, number>();
+  private sharedEpoch = 0;
+  private readonly snapshots = new Map<string, ChannelSnapshot>();
 
   async replaceAccountChannels(
     accountId: string,
     channels: readonly CatalogChannel[],
   ): Promise<void> {
     this.byAccount.set(accountId, indexByContentId(channels));
+    this.bumpAccount(accountId);
   }
 
   async listAccountChannels(
@@ -33,11 +49,48 @@ export class InMemoryCatalogChannelRepository implements CatalogChannelRepositor
     return [...(this.byAccount.get(accountId)?.values() ?? [])];
   }
 
+  async ingestAccountSourceChannels(input: {
+    readonly accountId: string;
+    readonly channels: readonly CatalogChannel[];
+    readonly retainedContentIds: readonly string[];
+  }): Promise<{ readonly batchCount: number }> {
+    const existing = this.byAccount.get(input.accountId) ?? new Map();
+    const incoming = new Map<string, CatalogChannel>();
+    const batchCount = forEachCatalogIngestBatch(input.channels, (batch) => {
+      for (const channel of batch) {
+        incoming.set(channel.contentId, channel);
+      }
+    });
+    const retained = new Set(input.retainedContentIds);
+    const next = new Map<string, CatalogChannel>();
+    for (const contentId of retained) {
+      const inc = incoming.get(contentId);
+      const prev = existing.get(contentId);
+      if (inc !== undefined && prev !== undefined) {
+        next.set(contentId, {
+          ...inc,
+          language: inc.language ?? prev.language,
+          country: inc.country ?? prev.country,
+          group: inc.group ?? prev.group,
+        });
+      } else if (inc !== undefined) {
+        next.set(contentId, inc);
+      } else if (prev !== undefined) {
+        next.set(contentId, prev);
+      }
+    }
+    this.byAccount.set(input.accountId, next);
+    this.bumpAccount(input.accountId);
+    return { batchCount };
+  }
+
   async replaceSharedChannels(
     providerId: string,
     channels: readonly CatalogChannel[],
   ): Promise<void> {
     this.byProvider.set(providerId, indexByContentId(channels));
+    this.sharedEpoch += 1;
+    this.snapshots.clear();
   }
 
   async listChannels(input: {
@@ -46,34 +99,61 @@ export class InMemoryCatalogChannelRepository implements CatalogChannelRepositor
     readonly cursor: string | null;
     readonly limit: number;
   }): Promise<CursorPage<CatalogChannel>> {
-    const merged = mergeChannels(
-      this.byAccount.get(input.accountId),
-      this.byProvider.values() as Iterable<Map<string, CatalogChannel>>,
-    );
-    const filtered = merged
-      .filter((channel) => matchesCatalogChannelFilter(channel, input.filters))
-      .sort(compareCatalogChannels);
-
-    const start = resolveStartIndex(filtered, input.cursor);
-    const slice = filtered.slice(start, start + input.limit);
-    const nextCursor =
-      start + input.limit < filtered.length
-        ? (slice[slice.length - 1]?.contentId ?? null)
-        : null;
-    return buildCursorPage(slice, nextCursor);
+    const index = this.snapshot(input.accountId);
+    const page = pageSortedValues({
+      values: index.values,
+      cursor: input.cursor,
+      limit: input.limit,
+      matches: (channel) => matchesCatalogChannelFilter(channel, input.filters),
+      compare: compareCatalogChannels,
+      findById: (contentId) => index.byId.get(contentId),
+      invalidCursor: () =>
+        new CatalogChannelError(
+          'cursor does not match a channel in this result set',
+          'CATALOG_CURSOR_INVALID',
+        ),
+    });
+    return buildCursorPage(page.items, page.nextCursor);
   }
 
   async searchChannels(input: {
     readonly accountId: string;
     readonly foldedQuery: string;
   }): Promise<readonly CatalogChannel[]> {
+    return [...this.iterateSearchChannels(input)];
+  }
+
+  iterateSearchChannels(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+  }): Iterable<CatalogChannel> {
+    return iterateIndexedSearch(
+      this.snapshot(input.accountId),
+      input.foldedQuery,
+    );
+  }
+
+  private snapshot(accountId: string): CatalogSearchIndex<CatalogChannel> {
+    const epoch = `${this.sharedEpoch}:${this.accountEpoch.get(accountId) ?? 0}`;
+    const cached = this.snapshots.get(accountId);
+    if (cached !== undefined && cached.epoch === epoch) {
+      return cached.index;
+    }
     const merged = mergeChannels(
-      this.byAccount.get(input.accountId),
-      this.byProvider.values() as Iterable<Map<string, CatalogChannel>>,
+      this.byAccount.get(accountId),
+      this.byProvider.values(),
     );
-    return merged.filter((channel) =>
-      matchesCatalogSearch(channel.title, channel.genres, input.foldedQuery),
+    const index = buildCatalogSearchIndex(merged, compareCatalogChannels);
+    this.snapshots.set(accountId, { epoch, index });
+    return index;
+  }
+
+  private bumpAccount(accountId: string): void {
+    this.accountEpoch.set(
+      accountId,
+      (this.accountEpoch.get(accountId) ?? 0) + 1,
     );
+    this.snapshots.delete(accountId);
   }
 }
 
@@ -103,21 +183,4 @@ function mergeChannels(
     }
   }
   return [...merged.values()];
-}
-
-function resolveStartIndex(
-  channels: readonly CatalogChannel[],
-  cursor: string | null,
-): number {
-  if (cursor === null) {
-    return 0;
-  }
-  const index = channels.findIndex((channel) => channel.contentId === cursor);
-  if (index < 0) {
-    throw new CatalogChannelError(
-      'cursor does not match a channel in this result set',
-      'CATALOG_CURSOR_INVALID',
-    );
-  }
-  return index + 1;
 }

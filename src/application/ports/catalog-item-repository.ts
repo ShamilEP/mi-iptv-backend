@@ -25,6 +25,22 @@ export interface CatalogItemRepository {
   listAccountItems(accountId: string): Promise<readonly CatalogItem[]>;
 
   /**
+   * Merge one source into the account item index in batches (BE-054).
+   * Sibling streams stay. This source's streams are replaced by `items`, and
+   * bindings for content ids absent from `items` are removed. Returns how many
+   * rows still reference `sourceId`, plus every remaining channel content id.
+   */
+  ingestAccountSourceItems(input: {
+    readonly accountId: string;
+    readonly sourceId: string;
+    readonly items: readonly CatalogItem[];
+  }): Promise<{
+    readonly itemCount: number;
+    readonly channelContentIds: readonly string[];
+    readonly batchCount: number;
+  }>;
+
+  /**
    * Replace the shared proprietary provider catalog index.
    * Visible to every account when merged on list / get.
    */
@@ -57,10 +73,21 @@ export interface CatalogItemRepository {
 
   /**
    * Merge scopes and return VOD rows whose title or genre exact/prefix-matches
-   * the already-folded query (BE-052). Caller sorts and pages across types.
+   * the already-folded query (BE-052). Prefer {@link iterateSearchVod} when
+   * paging so large playlists are not materialized.
    */
   searchVod(input: {
     readonly accountId: string;
     readonly foldedQuery: string;
   }): Promise<readonly CatalogItem[]>;
+
+  /**
+   * VOD search hits for one type, exact then prefix, by folded title (BE-054).
+   * Lazy.
+   */
+  iterateSearchVod(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+    readonly type: 'vod_movie' | 'vod_series';
+  }): Iterable<CatalogItem>;
 }

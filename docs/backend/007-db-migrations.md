@@ -55,6 +55,7 @@ Seeds are idempotent (`ON CONFLICT DO NOTHING`) and use placeholder password has
 - `002_constraints_indexes_timestamps.sql` (**BE-012**) adds unique-email guard, FK polish, `updated_at`/`sync_version` delta indexes, and server-forced timestamps — see `docs/backend/012-constraints-indexes-timestamps.md`.
 - `003_missing_srs_tables.sql` (**BE-011**) adds favorites.`type`, `profile_settings`, and `sync_log` view — see `docs/backend/011-missing-srs-tables.md`.
 - `005_watch_history.sql` (**BE-105**) adds `app.watch_history` + `profiles.history_enabled` — see `docs/backend/105-watch-history.md`.
+- `006_catalog_large_playlist_indexes.sql` (**BE-054**) adds Home/Search partial indexes — see `docs/backend/054-large-playlists.md`.
 - **INF-024** wires migrate-before-deploy + rollback notes once deploy pipelines exist (INF-042).
 
 ## Verification checklist (DoD)

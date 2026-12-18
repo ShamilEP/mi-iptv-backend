@@ -1,14 +1,6 @@
 import { hashCatalogPayload } from '../../domain/catalog/catalog-content-hash.js';
-import {
-  catalogChannelsFromCanonical,
-  type CatalogChannel,
-} from '../../domain/catalog/catalog-channel.js';
-import {
-  catalogItemsFromCanonical,
-  mergeCatalogItemStreams,
-  type CatalogItem,
-} from '../../domain/catalog/catalog-item.js';
-import { mergeOrderedStreamBindings } from '../../domain/catalog/catalog-stream-mapping.js';
+import { catalogChannelsFromCanonical } from '../../domain/catalog/catalog-channel.js';
+import { catalogItemsFromCanonical } from '../../domain/catalog/catalog-item.js';
 import type { M3uEntry } from '../../domain/catalog/m3u-entry.js';
 import type { XtreamCatalogSnapshot } from '../../domain/catalog/xtream-catalog.js';
 import { DomainError } from '../../domain/shared/domain-error.js';
@@ -66,8 +58,8 @@ type FetchedPayload =
 
 /**
  * On-demand (and scheduler) catalog ingest for one account source (BE-049).
- * When the payload changes, replaces this source’s bindings and merges into the
- * existing account-private channel/item indexes (sibling sources are kept).
+ * When the payload changes, merges this source in batches (BE-054) so sibling
+ * catalogs stay and large playlists are not rewritten as one unbounded replace.
  */
 export class RefreshSourceCatalog {
   constructor(
@@ -154,28 +146,16 @@ export class RefreshSourceCatalog {
 
       // Merge only this source into the account index so sibling catalogs survive.
       const normalized = this.normalize.execute([toNormalizeInput(primary)]);
-      const incomingItems = catalogItemsFromCanonical(normalized.items);
-      const existingItems = await this.items.listAccountItems(input.accountId);
-      const retained = stripSourceFromItems(existingItems, primary.source.id);
-      const itemRows = mergeAccountItems(incomingItems, retained);
-      const incomingChannels = catalogChannelsFromCanonical(normalized.items);
-      const existingChannels = await this.channels.listAccountChannels(
-        input.accountId,
-      );
-      const channelIds = new Set(
-        itemRows
-          .filter((item) => item.type === 'channel')
-          .map((item) => item.contentId),
-      );
-      const keptExistingChannels = existingChannels.filter((channel) =>
-        channelIds.has(channel.contentId),
-      );
-      const channelRows = mergeAccountChannels(
-        incomingChannels,
-        keptExistingChannels,
-      );
-      await this.items.replaceAccountItems(input.accountId, itemRows);
-      await this.channels.replaceAccountChannels(input.accountId, channelRows);
+      const ingested = await this.items.ingestAccountSourceItems({
+        accountId: input.accountId,
+        sourceId: primary.source.id,
+        items: catalogItemsFromCanonical(normalized.items),
+      });
+      await this.channels.ingestAccountSourceChannels({
+        accountId: input.accountId,
+        channels: catalogChannelsFromCanonical(normalized.items),
+        retainedContentIds: ingested.channelContentIds,
+      });
 
       const changeSeq = await this.syncClock.nextChangeSeq(input.accountId);
       const primarySaved = await this.sources.save({
@@ -183,7 +163,7 @@ export class RefreshSourceCatalog {
         status: 'ok',
         statusReason: null,
         contentHash: primary.contentHash,
-        itemCount: countItemsForSource(itemRows, primary.source.id),
+        itemCount: ingested.itemCount,
         lastIngestedAt: now,
         syncVersion: primary.source.syncVersion + 1,
         changeSeq,
@@ -326,82 +306,6 @@ function toNormalizeInput(payload: FetchedPayload): CatalogNormalizeInput {
     priority: payload.source.priority,
     catalog: payload.catalog,
   };
-}
-
-function stripSourceFromItems(
-  items: readonly CatalogItem[],
-  sourceId: string,
-): CatalogItem[] {
-  const retained: CatalogItem[] = [];
-  for (const item of items) {
-    const streams = item.streams.filter(
-      (stream) => stream.sourceId !== sourceId,
-    );
-    if (streams.length === 0) {
-      continue;
-    }
-    retained.push({
-      ...item,
-      streams: mergeOrderedStreamBindings(streams),
-    });
-  }
-  return retained;
-}
-
-function mergeAccountItems(
-  preferred: readonly CatalogItem[],
-  other: readonly CatalogItem[],
-): CatalogItem[] {
-  const merged = new Map<string, CatalogItem>();
-  for (const item of other) {
-    merged.set(item.contentId, item);
-  }
-  for (const item of preferred) {
-    const existing = merged.get(item.contentId);
-    merged.set(
-      item.contentId,
-      existing === undefined ? item : mergeCatalogItemStreams(item, existing),
-    );
-  }
-  return [...merged.values()];
-}
-
-function mergeAccountChannels(
-  preferred: readonly CatalogChannel[],
-  other: readonly CatalogChannel[],
-): CatalogChannel[] {
-  const merged = new Map<string, CatalogChannel>();
-  for (const channel of other) {
-    merged.set(channel.contentId, channel);
-  }
-  for (const channel of preferred) {
-    const existing = merged.get(channel.contentId);
-    if (existing === undefined) {
-      merged.set(channel.contentId, channel);
-      continue;
-    }
-    // Prefer existing filter metadata when the incoming row lacks it.
-    merged.set(channel.contentId, {
-      ...channel,
-      language: existing.language ?? channel.language,
-      country: existing.country ?? channel.country,
-      group: existing.group ?? channel.group,
-    });
-  }
-  return [...merged.values()];
-}
-
-function countItemsForSource(
-  items: readonly CatalogItem[],
-  sourceId: string,
-): number {
-  let count = 0;
-  for (const item of items) {
-    if (item.streams.some((stream) => stream.sourceId === sourceId)) {
-      count += 1;
-    }
-  }
-  return count;
 }
 
 function stableXtreamSnapshot(catalog: XtreamCatalogSnapshot): string {

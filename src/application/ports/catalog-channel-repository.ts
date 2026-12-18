@@ -44,11 +44,33 @@ export interface CatalogChannelRepository {
   }): Promise<CursorPage<CatalogChannel>>;
 
   /**
+   * Merge one source's channels into the account index in batches (BE-054).
+   * `retainedContentIds` are channel rows that must survive (this source plus
+   * siblings). Missing ids are dropped. When both rows exist, incoming
+   * group / language / country win and the previous value fills a null.
+   * Sibling metadata is kept when this ingest does not include that id.
+   */
+  ingestAccountSourceChannels(input: {
+    readonly accountId: string;
+    readonly channels: readonly CatalogChannel[];
+    readonly retainedContentIds: readonly string[];
+  }): Promise<{ readonly batchCount: number }>;
+
+  /**
    * Merge scopes and return channels whose title or genre exact/prefix-matches
-   * the already-folded query (BE-052). Caller sorts and pages across types.
+   * the already-folded query (BE-052). Prefer {@link iterateSearchChannels}
+   * when paging so large playlists are not materialized.
    */
   searchChannels(input: {
     readonly accountId: string;
     readonly foldedQuery: string;
   }): Promise<readonly CatalogChannel[]>;
+
+  /**
+   * Search hits in exact-then-prefix title order (BE-054). Lazy.
+   */
+  iterateSearchChannels(input: {
+    readonly accountId: string;
+    readonly foldedQuery: string;
+  }): Iterable<CatalogChannel>;
 }
