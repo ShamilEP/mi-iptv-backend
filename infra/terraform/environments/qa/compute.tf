@@ -1,5 +1,5 @@
 # INF-011 — QA/Staging runtime readiness (production-like Multi-AZ data plane already in main.tf).
-# ALB + ECS service attach later (INF-030 / deploy pipelines).
+# INF-030 ALB is wired in main.tf; ECS service attach follows when QA adopts ecs_fargate_api.
 
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/mi-iptv/qa/api"

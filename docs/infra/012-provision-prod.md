@@ -9,7 +9,7 @@
 
 Provision the **PROD** environment for **user-facing** traffic with **ECS Fargate** autoscaling **1–5** instances on **CPU >70%** and **concurrent WebSocket load**, plus **graceful WebSocket draining** on deploy (Infra §2.2).
 
-Distinct from DEV (CI / internal tests) and QA (contract mocks). ALB TLS / idle timeouts remain **INF-030** (depends on this service).
+Distinct from DEV (CI / internal tests) and QA (contract mocks). ALB TLS / idle timeouts are **INF-030** (`alb_edge`, attached to this service).
 
 ## Design
 
@@ -35,6 +35,7 @@ Distinct from DEV (CI / internal tests) and QA (contract mocks). ALB TLS / idle 
 | CI OIDC deploy role | `ci_oidc` | **INF-012** |
 | ECR API repository | `ecr` | INF-005 |
 | ECS Fargate API + autoscaling | `ecs_fargate_api` | **INF-012** |
+| ALB TLS / health / WS idle | `alb_edge` | **INF-030** |
 | Catalog artwork CDN | `cdn_artwork` | INF-031 |
 | Transactional email | `ses_email_domain` | INF-033 |
 | Cost budgets | `cost_budgets` | INF-061 |
@@ -43,7 +44,6 @@ Deferred (not duplicated here):
 
 | Capability | Task |
 | --- | --- |
-| ALB HTTPS, `/health`, WS idle timeouts | INF-030 |
 | Tag-gated PROD deploy pipeline | INF-040+ |
 
 ### Autoscaling contract (DoD)
@@ -64,7 +64,7 @@ Each task emits **Embedded Metric Format** (CloudWatch Logs → metric) with its
 | ECS deploy | `deployment_minimum_healthy_percent=100`, `maximum_percent=200`, circuit breaker + rollback |
 | Container | `stopTimeout=120` so SIGTERM has time before SIGKILL |
 | App | On `SIGTERM`/`SIGINT`: reject new `/realtime` upgrades → send WS CLOSE → wait (≤90s) → close HTTP → exit |
-| ALB deregistration delay | **INF-030** (completes edge drain once LB exists) |
+| ALB deregistration delay | **INF-030** (`alb_edge` default 120s) |
 
 Clients reconnect via resume token (BE-077) after the replacement task is healthy.
 
@@ -96,5 +96,5 @@ Clients reconnect via resume token (BE-077) after the replacement task is health
 
 1. Apply bootstrap + `environments/prod` in account `mi-iptv-prod`.
 2. Push a non-root image (INF-005) and set `api_container_image` or promote `:latest`.
-3. After INF-030: attach ALB target groups to `mi-iptv-prod-api`, set DNS aliases, tune WS idle timeouts.
+3. INF-030 wires ALB target group + DNS aliases + WS idle timeout; confirm healthy targets after apply.
 4. Point version-tag deploy workflows at `mi-iptv-ci-prod` and verify scale-out on load + drain on rolling deploy.

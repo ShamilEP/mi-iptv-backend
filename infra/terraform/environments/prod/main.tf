@@ -60,13 +60,31 @@ module "elasticache_redis" {
 module "dns_acm" {
   source = "../../modules/dns_acm"
 
-  name_prefix        = module.naming_tags.name_prefix
-  tags               = module.naming_tags.tags
-  zone_name          = var.dns_zone_name
-  api_hostname       = var.api_hostname
-  realtime_hostname  = var.realtime_hostname
-  alb_dns_name       = var.alb_dns_name
-  alb_zone_id        = var.alb_zone_id
+  name_prefix       = module.naming_tags.name_prefix
+  tags              = module.naming_tags.tags
+  zone_name         = var.dns_zone_name
+  api_hostname      = var.api_hostname
+  realtime_hostname = var.realtime_hostname
+  # Aliases owned by alb_edge (INF-030) to avoid ACM ↔ ALB Terraform cycle.
+}
+
+# INF-030 — ALB edge: TLS termination, HTTP→HTTPS, /health, WebSocket idle timeout.
+module "alb_edge" {
+  source = "../../modules/alb_edge"
+
+  name_prefix                      = module.naming_tags.name_prefix
+  tags                             = module.naming_tags.tags
+  vpc_id                           = module.network.vpc_id
+  public_subnet_ids                = module.network.public_subnet_ids
+  alb_security_group_id            = module.network.alb_security_group_id
+  certificate_arn                  = module.dns_acm.certificate_arn
+  api_hostname                     = module.dns_acm.api_hostname
+  realtime_hostname                = module.dns_acm.realtime_hostname
+  zone_id                          = module.dns_acm.zone_id
+  app_port                         = var.app_port
+  health_path                      = var.alb_health_path
+  idle_timeout_seconds             = var.alb_idle_timeout_seconds
+  deregistration_delay_seconds     = var.alb_deregistration_delay_seconds
 }
 
 # INF-005 — ECR for multi-stage non-root API images (scan-on-push enabled).

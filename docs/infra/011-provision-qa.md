@@ -43,7 +43,7 @@ Deferred (not duplicated here):
 
 | Capability | Task |
 | --- | --- |
-| ALB HTTPS listener | INF-030 |
+| ALB HTTPS listener | **INF-030** (`alb_edge`; ECS service attach later) |
 | PROD autoscaling 1–5 | INF-012 |
 | Deploy-on-`release/mvp` pipeline | INF-040+ |
 

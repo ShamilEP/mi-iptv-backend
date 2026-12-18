@@ -1,5 +1,5 @@
 # INF-012 — ECS Fargate API with 1–5 autoscaling (CPU + WebSocket) and drain-friendly stopTimeout.
-# ALB target-group attachment is INF-030 (depends on this service).
+# INF-030 — optional ALB target-group attachment via target_group_arn.
 
 locals {
   cluster_name = "${var.name_prefix}-cluster"
@@ -9,6 +9,8 @@ locals {
   # Custom metric dimensions must match app EMF publisher (MiIPTV/Realtime).
   websocket_metric_namespace = "MiIPTV/Realtime"
   websocket_metric_name      = "ActiveWebSocketConnections"
+
+  load_balancer_attachments = var.target_group_arn == null ? [] : [var.target_group_arn]
 }
 
 resource "aws_cloudwatch_log_group" "api" {
@@ -199,7 +201,15 @@ resource "aws_ecs_service" "api" {
   }
 
   # Rolling deploy: new tasks healthy before old stop → SIGTERM drain on retiring tasks.
-  # ALB load_balancer { } block added in INF-030.
+  # INF-030: register with ALB target group when provided.
+  dynamic "load_balancer" {
+    for_each = local.load_balancer_attachments
+    content {
+      target_group_arn = load_balancer.value
+      container_name   = "api"
+      container_port   = var.container_port
+    }
+  }
 
   lifecycle {
     ignore_changes = [desired_count]

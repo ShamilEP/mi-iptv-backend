@@ -1,5 +1,5 @@
 # INF-012 — PROD ECS Fargate API with autoscaling 1–5 (CPU >70% + WebSocket load).
-# ALB HTTPS / target group attach is INF-030.
+# INF-030 — registers tasks with ALB target group.
 
 module "ecs_api" {
   source = "../../modules/ecs_fargate_api"
@@ -23,4 +23,5 @@ module "ecs_api" {
   container_insights        = true
   assign_public_ip          = false
   enable_execute_command    = false
+  target_group_arn          = module.alb_edge.target_group_arn
 }

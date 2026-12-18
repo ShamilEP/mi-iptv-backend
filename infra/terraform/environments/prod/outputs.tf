@@ -126,6 +126,42 @@ output "acm_auto_renewal" {
   value = module.dns_acm.auto_renewal
 }
 
+output "alb_arn" {
+  value = module.alb_edge.alb_arn
+}
+
+output "alb_dns_name" {
+  value = module.alb_edge.alb_dns_name
+}
+
+output "alb_zone_id" {
+  value = module.alb_edge.alb_zone_id
+}
+
+output "alb_target_group_arn" {
+  value = module.alb_edge.target_group_arn
+}
+
+output "alb_https_listener_arn" {
+  value = module.alb_edge.https_listener_arn
+}
+
+output "alb_health_path" {
+  value = module.alb_edge.health_path
+}
+
+output "alb_idle_timeout_seconds" {
+  value = module.alb_edge.idle_timeout_seconds
+}
+
+output "alb_deregistration_delay_seconds" {
+  value = module.alb_edge.deregistration_delay_seconds
+}
+
+output "alb_websocket_support" {
+  value = module.alb_edge.websocket_support
+}
+
 output "ecr_repository_url" {
   value = module.ecr.repository_url
 }
@@ -262,26 +298,29 @@ output "api_log_group_name" {
   value = module.ecs_api.api_log_group_name
 }
 
-# Contract consumed by deploy / ops (INF-012).
+# Contract consumed by deploy / ops (INF-012 / INF-030).
 output "environment_contract" {
   value = {
-    environment       = "prod"
-    purpose           = "user_facing_autoscaled"
-    account           = "mi-iptv-prod"
-    app_env           = "prod"
-    api_hostname      = module.dns_acm.api_hostname
-    realtime_hostname = module.dns_acm.realtime_hostname
-    health_path       = "/health"
-    ci_role_arn       = module.ci_oidc.role_arn
-    ecs_cluster_name  = module.ecs_api.cluster_name
-    ecs_service_name  = module.ecs_api.service_name
-    ecs_min_capacity  = module.ecs_api.autoscaling_min_capacity
-    ecs_max_capacity  = module.ecs_api.autoscaling_max_capacity
-    cpu_target_pct    = module.ecs_api.cpu_target_utilization
-    websocket_target  = module.ecs_api.websocket_target_connections_per_task
-    stop_timeout_s    = module.ecs_api.stop_timeout_seconds
-    api_log_group     = module.ecs_api.api_log_group_name
+    environment        = "prod"
+    purpose            = "user_facing_autoscaled"
+    account            = "mi-iptv-prod"
+    app_env            = "prod"
+    api_hostname       = module.dns_acm.api_hostname
+    realtime_hostname  = module.dns_acm.realtime_hostname
+    health_path        = module.alb_edge.health_path
+    alb_dns_name       = module.alb_edge.alb_dns_name
+    alb_idle_timeout_s = module.alb_edge.idle_timeout_seconds
+    alb_dereg_delay_s  = module.alb_edge.deregistration_delay_seconds
+    ci_role_arn        = module.ci_oidc.role_arn
+    ecs_cluster_name   = module.ecs_api.cluster_name
+    ecs_service_name   = module.ecs_api.service_name
+    ecs_min_capacity   = module.ecs_api.autoscaling_min_capacity
+    ecs_max_capacity   = module.ecs_api.autoscaling_max_capacity
+    cpu_target_pct     = module.ecs_api.cpu_target_utilization
+    websocket_target   = module.ecs_api.websocket_target_connections_per_task
+    stop_timeout_s     = module.ecs_api.stop_timeout_seconds
+    api_log_group      = module.ecs_api.api_log_group_name
     ecr_repository_url = module.ecr.repository_url
-    vpc_id            = module.network.vpc_id
+    vpc_id             = module.network.vpc_id
   }
 }

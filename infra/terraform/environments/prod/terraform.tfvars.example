@@ -20,6 +20,7 @@ ecs_stop_timeout_seconds       = 120
 # Optional pinned image (otherwise ECR :latest):
 # api_container_image = "000000000003.dkr.ecr.us-east-1.amazonaws.com/mi-iptv-prod-api:v2.0.0-mvp"
 
-# After INF-030 ALB exists, set these to create api/realtime alias records:
-# alb_dns_name = "dualstack.mi-iptv-prod-alb-....elb.amazonaws.com"
-# alb_zone_id  = "Z35SXDOTRQ7X7K"
+# INF-030 ALB edge (defaults shown)
+alb_health_path                  = "/health"
+alb_idle_timeout_seconds         = 3600
+alb_deregistration_delay_seconds = 120
