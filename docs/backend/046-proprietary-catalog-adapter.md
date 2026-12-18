@@ -71,5 +71,6 @@ Operator credentials are arguments (`baseUrl`, `accessToken`). Suggested env **n
 
 - Mapping into the canonical content model (BE-047)
 - Persisting catalog rows
-- Circuit breakers (BE-056)
 - `POST /sources/{id}/test` for `proprietary` (still `SOURCE_NOT_TESTABLE`)
+
+Circuit breakers for this client are covered by BE-056 (`CircuitBreakingSourceHttpClient`).

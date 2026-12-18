@@ -83,6 +83,18 @@ describe('BE-049 catalog refresh jobs and source health', () => {
       ),
       'error',
     );
+    assert.equal(
+      deriveCatalogAvailability(
+        {
+          status: 'degraded',
+          lastIngestedAt: new Date('2026-11-29T11:59:00.000Z'),
+          enabled: true,
+        },
+        now,
+        60_000,
+      ),
+      'ready',
+    );
   });
 
   it('refreshes on demand, detects unchanged payloads, and exposes availability', async () => {
@@ -209,7 +221,7 @@ describe('BE-049 catalog refresh jobs and source health', () => {
     assert.ok(after.items.length >= 2);
   });
 
-  it('marks the source error without wiping catalog when refresh fails', async () => {
+  it('degrades to last cached catalog without wiping when refresh fails', async () => {
     const api = buildHarness({ playlist: PLAYLIST_A });
     const created = await api.create.execute({
       accountId: ACCOUNT,
@@ -229,8 +241,8 @@ describe('BE-049 catalog refresh jobs and source health', () => {
       now: new Date('2026-11-29T12:30:00.000Z'),
     });
     assert.equal(failed.refreshed, false);
-    assert.equal(failed.source.status, 'error');
-    assert.equal(failed.source.catalogStatus, 'error');
+    assert.equal(failed.source.status, 'degraded');
+    assert.equal(failed.source.catalogStatus, 'ready');
     const channels = await api.listChannels.execute({
       accountId: ACCOUNT,
       group: null,

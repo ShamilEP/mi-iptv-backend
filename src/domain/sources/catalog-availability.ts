@@ -23,6 +23,8 @@ export function deriveCatalogAvailability(
   if (!source.enabled) {
     return source.lastIngestedAt === null ? 'pending' : 'stale';
   }
+  // Hard error only when there is no usable cached catalog path for clients.
+  // `degraded` keeps last ingest and is treated as freshness (ready/stale).
   if (source.status === 'error') {
     return 'error';
   }

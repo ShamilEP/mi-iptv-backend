@@ -1,6 +1,7 @@
 import { M3uParseError } from '../../domain/catalog/m3u-parse-error.js';
 import { XtreamError } from '../../domain/catalog/xtream-error.js';
 import { DomainError } from '../../domain/shared/domain-error.js';
+import { SourceCircuitOpenError } from '../../domain/sources/source-circuit-open-error.js';
 import type { SourceTestReason } from '../../domain/sources/user-source.js';
 import { SsrfGuardError } from '../../domain/sources/ssrf-guard-error.js';
 
@@ -15,6 +16,13 @@ export type ClassifiedSourceTestFailure = {
 export function classifySourceTestError(
   error: unknown,
 ): ClassifiedSourceTestFailure {
+  if (error instanceof SourceCircuitOpenError) {
+    return {
+      reason: 'unreachable',
+      message: 'Source circuit is open; using last cached catalog when available',
+    };
+  }
+
   if (error instanceof SsrfGuardError) {
     if (error.code === 'SOURCE_HTTP_TIMEOUT') {
       return { reason: 'timeout', message: 'Source request timed out' };
