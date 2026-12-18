@@ -151,7 +151,7 @@ jobs:
           sed -i 's|url: '\''/openapi.json'\''|url: '\''./openapi.json'\''|' _site/index.html
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
