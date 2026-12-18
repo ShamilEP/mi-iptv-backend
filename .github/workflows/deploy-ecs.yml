@@ -1,0 +1,160 @@
+name: Deploy ECS
+
+# INF-042 — reusable ECS Fargate deploy for DEV / QA / PROD.
+# Environment protection rules gate PROD (required reviewers = manual approval).
+on:
+  workflow_call:
+    inputs:
+      target_env:
+        description: GitHub Environment name (dev | qa | prod)
+        type: string
+        required: true
+      image_tag:
+        description: ECR image tag (default sha-<12>); floating env tags also accepted
+        type: string
+        required: false
+        default: ''
+      health_path:
+        description: Relative health path when HEALTH_BASE_URL is set
+        type: string
+        required: false
+        default: /health
+
+concurrency:
+  group: deploy-ecs-${{ inputs.target_env }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.target_env }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ inputs.target_env }}
+    steps:
+      - name: Resolve image tag
+        id: meta
+        run: |
+          if [ -n "${{ inputs.image_tag }}" ]; then
+            TAG="${{ inputs.image_tag }}"
+          else
+            TAG="sha-$(echo "${GITHUB_SHA}" | cut -c1-12)"
+          fi
+          echo "image_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Deploy target=${{ inputs.target_env }} image_tag=${TAG}"
+
+      - name: Skip deploy (Sprint 0 / unset ECS)
+        if: ${{ vars.AWS_ROLE_ARN == '' || vars.ECS_CLUSTER_NAME == '' || vars.ECS_SERVICE_NAME == '' || vars.ECR_REGISTRY == '' }}
+        run: |
+          echo "Skipping live ECS deploy for ${{ inputs.target_env }}."
+          echo "Configure GitHub Environment vars: AWS_ROLE_ARN, ECS_CLUSTER_NAME, ECS_SERVICE_NAME, ECR_REGISTRY, ECR_REPOSITORY (optional HEALTH_BASE_URL)."
+          echo "Would deploy image tag: ${{ steps.meta.outputs.image_tag }}"
+
+      - name: Configure AWS credentials (OIDC)
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Render and register task definition
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
+        id: taskdef
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+          ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          TARGET_ENV: ${{ inputs.target_env }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+          CONTAINER_NAME: ${{ vars.ECS_CONTAINER_NAME || 'api' }}
+        run: |
+          set -euo pipefail
+          REPO="${ECR_REPOSITORY:-mi-iptv-${TARGET_ENV}-api}"
+          IMAGE="${ECR_REGISTRY}/${REPO}:${IMAGE_TAG}"
+          export IMAGE
+          CURRENT=$(aws ecs describe-services \
+            --cluster "$CLUSTER" \
+            --services "$SERVICE" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+          if [ -z "$CURRENT" ] || [ "$CURRENT" = "None" ]; then
+            echo "ECS service ${SERVICE} has no task definition — attach service before deploy."
+            exit 1
+          fi
+          aws ecs describe-task-definition --task-definition "$CURRENT" \
+            --query 'taskDefinition' > /tmp/task-def-raw.json
+          python3 - <<'PY'
+          import json, os
+          with open("/tmp/task-def-raw.json", encoding="utf-8") as f:
+              td = json.load(f)
+          image = os.environ["IMAGE"]
+          container = os.environ["CONTAINER_NAME"]
+          found = False
+          for c in td.get("containerDefinitions", []):
+              if c.get("name") == container:
+                  c["image"] = image
+                  found = True
+                  break
+          if not found:
+              if len(td.get("containerDefinitions", [])) == 1:
+                  td["containerDefinitions"][0]["image"] = image
+              else:
+                  raise SystemExit(f"container {container!r} not found in task definition")
+          keep = [
+              "family", "taskRoleArn", "executionRoleArn", "networkMode",
+              "containerDefinitions", "volumes", "placementConstraints",
+              "requiresCompatibilities", "cpu", "memory", "runtimePlatform",
+              "proxyConfiguration", "inferenceAccelerators", "pidMode", "ipcMode",
+              "ephemeralStorage",
+          ]
+          out = {k: td[k] for k in keep if k in td and td[k] is not None}
+          with open("/tmp/task-def.json", "w", encoding="utf-8") as f:
+              json.dump(out, f)
+          print(f"Prepared task definition for image {image}")
+          PY
+          NEW_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file:///tmp/task-def.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+          echo "task_definition_arn=${NEW_ARN}" >> "$GITHUB_OUTPUT"
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+
+      - name: Update ECS service
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' }}
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+          TASK_DEF: ${{ steps.taskdef.outputs.task_definition_arn }}
+        run: |
+          set -euo pipefail
+          aws ecs update-service \
+            --cluster "$CLUSTER" \
+            --service "$SERVICE" \
+            --task-definition "$TASK_DEF" \
+            --force-new-deployment
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+          echo "Service ${SERVICE} stable on ${TASK_DEF}"
+
+      - name: Smoke health check
+        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECS_CLUSTER_NAME != '' && vars.ECS_SERVICE_NAME != '' && vars.ECR_REGISTRY != '' && vars.HEALTH_BASE_URL != '' }}
+        env:
+          HEALTH_BASE_URL: ${{ vars.HEALTH_BASE_URL }}
+          HEALTH_PATH: ${{ inputs.health_path }}
+        run: |
+          set -euo pipefail
+          URL="${HEALTH_BASE_URL%/}${HEALTH_PATH}"
+          for i in $(seq 1 30); do
+            if curl -fsS "$URL" >/tmp/health.json; then
+              cat /tmp/health.json
+              grep -q '"status"' /tmp/health.json
+              echo "Health OK: ${URL}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check failed: ${URL}"
+          exit 1

@@ -60,3 +60,4 @@ Reuses INF-005: multi-stage non-root `Dockerfile`, Trivy HIGH/CRITICAL gate, opt
 3. Provide `build-ipa.sh` (or wire `xcodebuild` scheme) in the iOS project.
 4. Enable ECR push vars for Docker publish (INF-005).
 5. Store distribution / beta uploads: **INF-043** (`docs/infra/043-app-signing-distribution.md`).
+6. Environment deploys consume the Docker image: **INF-042** (`docs/infra/042-deployment-pipelines.md`).

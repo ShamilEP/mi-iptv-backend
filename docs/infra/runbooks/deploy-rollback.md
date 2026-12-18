@@ -1,7 +1,8 @@
-# Runbook: Deploy and migration rollback (INF-062)
+# Runbook: Deploy and migration rollback (INF-062 / INF-042)
 
 **Audience:** Platform / on-call  
 **Applies to:** ECS Fargate API service (`mi-iptv-{env}`), migrations under `db/migrations/`  
+**Pipelines:** [INF-042 deployment pipelines](../042-deployment-pipelines.md) (`develop`→DEV, `release/mvp`→QA, `v2.0.x-mvp`→PROD)  
 **Safety:** Prefer rolling back the **application** before attempting destructive SQL. Never paste `DATABASE_URL` or image digests that embed credentials into tickets.
 
 ## Preconditions
@@ -13,12 +14,14 @@
 
 ## A. Application / image rollback (preferred)
 
-1. Identify last healthy ECS task-definition revision (CloudWatch / deploy history).
+1. Identify last healthy ECS task-definition revision (CloudWatch / deploy history) **or** last good ECR `sha-*` tag from a successful `deploy.yml` run.
 2. Update the ECS service to that revision (or previous ECR image tag on a new revision that only changes the container image).
+   - **CI path:** Actions → **Deploy** → `workflow_dispatch` with `target_env` + prior `image_tag` (`sha-<12>`). PROD still requires Environment approval.
+   - **CLI path:** `aws ecs update-service --cluster … --service … --task-definition <prior-arn>` (or re-register with prior image then update).
 3. Wait for steady state: desired = running; ALB target health Pass on `/health`.
 4. Smoke: `GET /health`, login, one sync read (favorites or playback) in the affected env.
 5. Announce rollback complete; leave failing revision tagged `rollback-rejected` for forensics.
-6. Open a follow-up to fix-forward; do not re-promote the bad image.
+6. Open a follow-up to fix-forward; do not re-promote the bad image or retag the bad `v2.0.x-mvp`.
 
 ## B. Migration-aware rollback
 

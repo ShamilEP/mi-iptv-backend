@@ -1,12 +1,17 @@
 name: Container image
 
-# INF-005 / INF-041 — build multi-stage non-root image, Trivy-scan, then push to ECR when configured.
+# INF-005 / INF-041 / INF-042 — build multi-stage non-root image, Trivy-scan, then push to ECR when configured.
+# Env floating tags: develop→dev, release/**→qa, main|v*|deploy_environment→ matching tag (INF-042).
+# Does NOT use a protected GitHub Environment (PROD approval stays on deploy-ecs only).
 # SEC-004 — HIGH/CRITICAL gate + patch SLAs: docs/security/004-dependency-image-vulnerability-policy.md
 on:
   push:
     branches:
       - main
       - develop
+      - 'release/**'
+    tags:
+      - 'v*'
     paths:
       - 'Dockerfile'
       - '.dockerignore'
@@ -17,9 +22,15 @@ on:
       - '.github/workflows/container-image.yml'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      deploy_environment:
+        description: Floating tag / ECR repo env (dev | qa | prod); aligns push with deploy target
+        type: string
+        required: false
+        default: ''
 
 concurrency:
-  group: container-image-${{ github.ref }}
+  group: container-image-${{ github.ref }}-${{ inputs.deploy_environment || 'ref' }}
   cancel-in-progress: true
 
 permissions:
@@ -45,14 +56,21 @@ jobs:
         id: meta
         run: |
           SHA_SHORT=$(echo "${GITHUB_SHA}" | cut -c1-12)
-          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+          OVERRIDE="${{ inputs.deploy_environment }}"
+          REF_NAME="${GITHUB_REF_NAME}"
+          if [ -n "$OVERRIDE" ]; then
+            ENV_TAG="$OVERRIDE"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ] || [ "$REF_NAME" = "main" ]; then
             ENV_TAG=prod
+          elif [[ "$REF_NAME" == release/* ]]; then
+            ENV_TAG=qa
           else
             ENV_TAG=dev
           fi
           echo "sha_tag=sha-${SHA_SHORT}" >> "$GITHUB_OUTPUT"
           echo "env_tag=${ENV_TAG}" >> "$GITHUB_OUTPUT"
           echo "local_tag=${IMAGE_NAME}:scan" >> "$GITHUB_OUTPUT"
+          echo "ECR floating tag: ${ENV_TAG}"
 
       - name: Build image
         uses: docker/build-push-action@v7
@@ -75,23 +93,72 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
 
+      - name: Resolve registry credentials for target env
+        id: aws
+        env:
+          ENV_TAG: ${{ steps.meta.outputs.env_tag }}
+          ROLE_DEFAULT: ${{ vars.AWS_ROLE_ARN }}
+          ROLE_DEV: ${{ vars.AWS_ROLE_ARN_DEV }}
+          ROLE_QA: ${{ vars.AWS_ROLE_ARN_QA }}
+          ROLE_PROD: ${{ vars.AWS_ROLE_ARN_PROD }}
+          REGISTRY_DEFAULT: ${{ vars.ECR_REGISTRY }}
+          REGISTRY_DEV: ${{ vars.ECR_REGISTRY_DEV }}
+          REGISTRY_QA: ${{ vars.ECR_REGISTRY_QA }}
+          REGISTRY_PROD: ${{ vars.ECR_REGISTRY_PROD }}
+          REPO_DEFAULT: ${{ vars.ECR_REPOSITORY }}
+          REPO_DEV: ${{ vars.ECR_REPOSITORY_DEV }}
+          REPO_QA: ${{ vars.ECR_REPOSITORY_QA }}
+          REPO_PROD: ${{ vars.ECR_REPOSITORY_PROD }}
+        run: |
+          case "$ENV_TAG" in
+            dev)
+              ROLE="${ROLE_DEV:-$ROLE_DEFAULT}"
+              REGISTRY="${REGISTRY_DEV:-$REGISTRY_DEFAULT}"
+              REPO="${REPO_DEV:-$REPO_DEFAULT}"
+              ;;
+            qa)
+              ROLE="${ROLE_QA:-$ROLE_DEFAULT}"
+              REGISTRY="${REGISTRY_QA:-$REGISTRY_DEFAULT}"
+              REPO="${REPO_QA:-$REPO_DEFAULT}"
+              ;;
+            prod)
+              ROLE="${ROLE_PROD:-$ROLE_DEFAULT}"
+              REGISTRY="${REGISTRY_PROD:-$REGISTRY_DEFAULT}"
+              REPO="${REPO_PROD:-$REPO_DEFAULT}"
+              ;;
+            *)
+              ROLE="$ROLE_DEFAULT"
+              REGISTRY="$REGISTRY_DEFAULT"
+              REPO="$REPO_DEFAULT"
+              ;;
+          esac
+          REPO="${REPO:-mi-iptv-${ENV_TAG}-api}"
+          echo "role_arn=${ROLE}" >> "$GITHUB_OUTPUT"
+          echo "ecr_registry=${REGISTRY}" >> "$GITHUB_OUTPUT"
+          echo "ecr_repository=${REPO}" >> "$GITHUB_OUTPUT"
+          if [ -n "$ROLE" ] && [ -n "$REGISTRY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Configure AWS credentials (OIDC)
-        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECR_REGISTRY != '' }}
+        if: ${{ steps.aws.outputs.configured == 'true' }}
         uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ steps.aws.outputs.role_arn }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Login to Amazon ECR
-        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECR_REGISTRY != '' }}
+        if: ${{ steps.aws.outputs.configured == 'true' }}
         id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Tag and push (scan already passed)
-        if: ${{ vars.AWS_ROLE_ARN != '' && vars.ECR_REGISTRY != '' }}
+        if: ${{ steps.aws.outputs.configured == 'true' }}
         env:
-          ECR_REGISTRY: ${{ vars.ECR_REGISTRY }}
-          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'mi-iptv-dev-api' }}
+          ECR_REGISTRY: ${{ steps.aws.outputs.ecr_registry }}
+          ECR_REPOSITORY: ${{ steps.aws.outputs.ecr_repository }}
           SHA_TAG: ${{ steps.meta.outputs.sha_tag }}
           ENV_TAG: ${{ steps.meta.outputs.env_tag }}
         run: |
@@ -105,6 +172,6 @@ jobs:
           echo "Pushed ${DST_SHA} and ${DST_ENV} (ECR scan-on-push enabled)."
 
       - name: Skip push (Sprint 0 mock / unset registry)
-        if: ${{ vars.AWS_ROLE_ARN == '' || vars.ECR_REGISTRY == '' }}
+        if: ${{ steps.aws.outputs.configured != 'true' }}
         run: |
-          echo "Trivy scan passed. Skipping ECR push — set GitHub vars AWS_ROLE_ARN and ECR_REGISTRY to enable publish."
+          echo "Trivy scan passed. Skipping ECR push — set AWS_ROLE_ARN / ECR_REGISTRY (or per-env AWS_ROLE_ARN_{DEV,QA,PROD} + ECR_REGISTRY_*) to enable publish for ${{ steps.meta.outputs.env_tag }}."
