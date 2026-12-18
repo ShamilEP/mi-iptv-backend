@@ -83,7 +83,7 @@ jobs:
 
       - name: Upload APK / AAB artifacts
         if: steps.path.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-tv-release
           path: |
