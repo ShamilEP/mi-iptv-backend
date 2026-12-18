@@ -22,7 +22,8 @@ Provision an **Application Load Balancer** as the public edge for API + realtime
 | Subnets | Public subnets from `network` (INF-003) |
 | Security group | `alb` SG (80/443 in; forward to app port) |
 | TLS | HTTPS listener + ACM cert ARN (`dns_acm`) |
-| TLS policy | `ELBSecurityPolicy-TLS13-1-2-2021-06` (TLS 1.2+) |
+| TLS policy | `ELBSecurityPolicy-TLS13-1-2-2021-06` (TLS 1.3 / 1.2 min; SEC-020) |
+| HSTS | App-layer (`ENFORCE_TLS`); ALB cannot set response headers — see `docs/security/020-tls-enforcement.md` |
 | HTTP | Listener on :80 → 301 redirect to HTTPS :443 |
 | Routing | Host-based rules for `api.*` and `realtime.*` → one IP target group |
 | Health | Target group HTTP check `path=/health`, matcher `200` |
@@ -62,6 +63,7 @@ DEV/QA create the ALB + target group for parity; ECS service attach lands when t
 ## Live cutover
 
 1. Apply env root after ACM validation (`ISSUED`).
-2. Confirm alias records resolve to the ALB; clients use `https://api…` / `wss://realtime…`.
+2. Confirm alias records resolve to the ALB; clients use `https://api…` / `wss://realtime…` (SEC-020).
 3. Verify target group healthy after ECS tasks register; exercise `/realtime` upgrade through the ALB.
-4. Optional: enable ALB access logs to a dedicated S3 bucket (follow-up observability task).
+4. Confirm HSTS on HTTPS API responses and that cleartext `ws://` upgrades are rejected (SEC-020).
+5. Optional: enable ALB access logs to a dedicated S3 bucket (follow-up observability task).

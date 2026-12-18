@@ -52,9 +52,21 @@ output "ssl_policy" {
 output "websocket_support" {
   value = {
     protocol_upgrade     = "HTTP/1.1 Upgrade (ALB native)"
+    client_scheme        = "wss"
     idle_timeout_seconds = var.idle_timeout_seconds
     realtime_path        = "/realtime"
     stickiness           = false
   }
-  description = "Contract for WebSocket edge behavior (INF-030 DoD)."
+  description = "Contract for WebSocket edge behavior (INF-030 / SEC-020: clients use wss only)."
+}
+
+output "tls_enforcement" {
+  value = {
+    ssl_policy           = var.ssl_policy
+    http_to_https        = true
+    hsts_app_layer       = true
+    certificate_renewal  = "acm-managed"
+    realtime_client_scheme = "wss"
+  }
+  description = "SEC-020 TLS enforcement contract (edge + app HSTS / WSS)."
 }

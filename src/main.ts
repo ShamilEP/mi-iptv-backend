@@ -79,6 +79,7 @@ import { loadM3uParserLimits } from './config/m3u-parser.js';
 import { loadXmltvParserLimits } from './config/xmltv-parser.js';
 import { loadPasswordHashParams } from './config/password-hashing.js';
 import { loadRealtimeGatewayConfig } from './config/realtime.js';
+import { loadTlsEnforcementConfig } from './config/tls.js';
 import { loadSourceCircuitBreakerLimits } from './config/source-circuit-breaker.js';
 import { loadSourceHttpGuardConfig } from './config/source-http-guard.js';
 import { createIoredisRedisClientFromUrl } from './infrastructure/cache/ioredis-redis-client.js';
@@ -369,6 +370,8 @@ async function bootstrap(): Promise<void> {
 
   // BE-077 / BE-078: authenticated WSS + Redis Pub/Sub fan-out on session Redis
   // (`dev:{deviceId}`). InMemoryRedisClient when REDIS_URL unset.
+  // SEC-020: HSTS + WSS-only when ENFORCE_TLS (default on for qa/prod).
+  const tlsConfig = loadTlsEnforcementConfig(process.env, config.appEnv);
   const realtimeConfig = loadRealtimeGatewayConfig(process.env);
   const authenticateRealtimeHandshake = new AuthenticateRealtimeHandshake(
     assertAccessTokenActive,
@@ -418,6 +421,7 @@ async function bootstrap(): Promise<void> {
     bus: realtimeDeviceBus,
     sessions: realtimeSessionStore,
     config: realtimeConfig,
+    tls: tlsConfig,
     flushPendingCommands: flushPendingDeviceCommands,
     announcePresence: announceDevicePresence,
     routeRemoteCommand,
@@ -627,7 +631,7 @@ async function bootstrap(): Promise<void> {
   );
 
   const getHealthStatus = new GetHealthStatus();
-  const httpServer = new NodeHttpServer(logger, apiGateway);
+  const httpServer = new NodeHttpServer(logger, apiGateway, tlsConfig);
   httpServer.setUpgradeHandler((request, socket, head) => {
     realtimeGateway.handleUpgrade(
       request as IncomingMessage,
@@ -864,6 +868,8 @@ async function bootstrap(): Promise<void> {
     realtimeGatewayReady: Boolean(realtimeGateway),
     realtimePubSubFanOutReady: Boolean(fanOutDeviceCommand),
     sendToTvReady: Boolean(sendToTv),
+    enforceTls: tlsConfig.enforceTls,
+    hstsMaxAgeSeconds: tlsConfig.hstsMaxAgeSeconds,
     realtimeNodeId: realtimeConfig.nodeId,
     realtimeMaxConnectionsPerDevice: realtimeConfig.maxConnectionsPerDevice,
     realtimeMaxConnectionsPerAccount: realtimeConfig.maxConnectionsPerAccount,
