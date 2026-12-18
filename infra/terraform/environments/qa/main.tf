@@ -57,6 +57,18 @@ module "dns_acm" {
   alb_zone_id        = var.alb_zone_id
 }
 
+# INF-011 — CI identity for QA/Staging (contract validation + mock sources).
+module "ci_oidc" {
+  source = "../../modules/ci_oidc"
+
+  name_prefix          = module.naming_tags.name_prefix
+  tags                 = module.naming_tags.tags
+  environment          = "qa"
+  github_org           = var.github_org
+  github_repo          = var.github_repo
+  create_oidc_provider = var.create_github_oidc_provider
+}
+
 # INF-005 — ECR for multi-stage non-root API images (scan-on-push enabled).
 module "ecr" {
   source = "../../modules/ecr"

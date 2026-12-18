@@ -112,6 +112,35 @@ variable "alb_zone_id" {
   nullable = true
 }
 
+# INF-011 — QA CI OIDC trust
+variable "github_org" {
+  type    = string
+  default = "mi-iptv"
+}
+
+variable "github_repo" {
+  type    = string
+  default = "mi-iptv-backend"
+}
+
+variable "create_github_oidc_provider" {
+  type    = bool
+  default = true
+}
+
+# INF-011 — mock IPTV sources / proprietary catalog hostnames (mock DNS until live).
+variable "mock_sources_hostname" {
+  type        = string
+  description = "FQDN for QA mock IPTV source / M3U server."
+  default     = "mock-sources.qa.mi-iptv.example"
+}
+
+variable "mock_catalog_hostname" {
+  type        = string
+  description = "FQDN for QA mock proprietary catalog provider."
+  default     = "mock-catalog.qa.mi-iptv.example"
+}
+
 # INF-031 — CloudFront price class for artwork CDN
 variable "cdn_price_class" {
   type        = string

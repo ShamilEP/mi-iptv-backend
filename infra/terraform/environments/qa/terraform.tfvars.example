@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars locally for live apply (never commit real secrets).
+# INF-011 — QA/Staging environment (production-like + mock sources).
+
+aws_region  = "us-east-1"
+project     = "mi-iptv"
+cost_center = "mi-iptv-mvp"
+vpc_cidr    = "10.20.0.0/16"
+app_port    = 3000
+
+github_org  = "mi-iptv"
+github_repo = "mi-iptv-backend"
+
+mock_sources_hostname = "mock-sources.qa.mi-iptv.example"
+mock_catalog_hostname = "mock-catalog.qa.mi-iptv.example"
+
+# After INF-030 ALB exists, set these to create api/realtime alias records:
+# alb_dns_name = "dualstack.mi-iptv-qa-alb-....elb.amazonaws.com"
+# alb_zone_id  = "Z35SXDOTRQ7X7K"
