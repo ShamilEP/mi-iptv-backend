@@ -100,16 +100,23 @@ variable "realtime_hostname" {
   default = "realtime.mi-iptv.example"
 }
 
-variable "alb_dns_name" {
-  type     = string
-  default  = null
-  nullable = true
+# INF-030 — ALB edge tuning
+variable "alb_health_path" {
+  type        = string
+  description = "ALB target-group health check path (Infra §2.2)."
+  default     = "/health"
 }
 
-variable "alb_zone_id" {
-  type     = string
-  default  = null
-  nullable = true
+variable "alb_idle_timeout_seconds" {
+  type        = number
+  description = "ALB idle timeout for quiet WebSocket connections (seconds)."
+  default     = 3600
+}
+
+variable "alb_deregistration_delay_seconds" {
+  type        = number
+  description = "ALB target deregistration delay aligned with ECS drain."
+  default     = 120
 }
 
 # INF-031 — CloudFront price class for artwork CDN

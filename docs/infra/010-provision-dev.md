@@ -44,7 +44,7 @@ Deferred to dedicated tasks (not duplicated here):
 | Capability | Task |
 | --- | --- |
 | ECR + non-root image baseline | INF-005 (module `ecr` + container-image workflow) |
-| ALB HTTPS listener | INF-030 |
+| ALB HTTPS listener | **INF-030** (`alb_edge`; ECS service attach later) |
 | PR validation / deploy pipelines | INF-040+ |
 | PROD autoscaling 1–5 | INF-012 |
 

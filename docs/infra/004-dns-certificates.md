@@ -17,7 +17,7 @@ Define **public DNS names** for the **API** and **realtime** endpoints and provi
 | TLS | **AWS Certificate Manager (ACM)** in the workload region (`us-east-1` mock) |
 | Validation | DNS (Route 53 records in the same zone) |
 | Renewal | **Automatic** by ACM for DNS-validated certificates (no Let's Encrypt / certbot in-app) |
-| Consumers | ALB HTTPS listener (later INF compute/edge task); health check remains `/health` |
+| Consumers | ALB HTTPS listener (`alb_edge` / INF-030); health check remains `/health` |
 
 Cloudflare DNS remains an optional future edge alternative (ADR-001); Sprint 0 freezes Route 53 + ACM.
 
@@ -40,9 +40,9 @@ Both hostnames are SANs on **one** ACM certificate per environment (ALB can pres
 3. `aws_acm_certificate_validation` completes issuance when nameservers are live.
 4. ACM **auto-renews** before expiry while DNS validation records remain; no manual renewal job in the backend.
 
-### Alias records (follow ALB)
+### Alias records (INF-030)
 
-Optional A/AAAA alias records to the ALB are supported when `alb_dns_name` / `alb_zone_id` are supplied at live cutover. Sprint 0 leaves them unset — domains and certs are the DoD; traffic wiring waits on the ALB module.
+API/realtime A aliases are created by `alb_edge` (INF-030) using the ALB DNS name and zone ID. Keeping aliases out of `dns_acm` avoids a Terraform cycle between ACM issuance and the HTTPS listener. Optional `alb_dns_name` / `alb_zone_id` inputs on `dns_acm` remain for one-off overrides only.
 
 ## Module
 

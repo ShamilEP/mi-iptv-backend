@@ -55,7 +55,7 @@ resource "aws_acm_certificate_validation" "edge" {
   validation_record_fqdns = [for record in aws_route53_record.acm_validation : record.fqdn]
 }
 
-# Optional — wired when ALB module supplies dns_name + zone_id (later INF).
+# Optional override aliases — preferred path is alb_edge (INF-030) to avoid ACM↔ALB cycle.
 resource "aws_route53_record" "api_alias" {
   count = local.create_alb_aliases ? 1 : 0
 

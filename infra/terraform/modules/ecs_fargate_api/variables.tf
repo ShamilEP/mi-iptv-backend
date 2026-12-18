@@ -120,3 +120,10 @@ variable "enable_execute_command" {
   description = "ECS Exec for break-glass (prefer false on prod MVP)."
   default     = false
 }
+
+variable "target_group_arn" {
+  type        = string
+  description = "Optional ALB target group ARN (INF-030). When set, registers the api container."
+  default     = null
+  nullable    = true
+}
