@@ -1,3 +1,7 @@
+import {
+  rewriteCatalogArtwork,
+  type CatalogArtworkCdnConfig,
+} from '../../domain/catalog/catalog-artwork-cdn.js';
 import type { CatalogVodItem } from '../../domain/catalog/catalog-vod.js';
 
 /** OpenAPI `CatalogItemSummary` for VOD home rows. */
@@ -14,15 +18,23 @@ export type CatalogVodPublicView = {
 
 export function toCatalogVodPublicView(
   item: CatalogVodItem,
+  artworkCdn?: CatalogArtworkCdnConfig,
 ): CatalogVodPublicView {
+  const artwork = artworkCdn
+    ? rewriteCatalogArtwork({
+        contentId: item.contentId,
+        artwork: item.artwork,
+        cdn: artworkCdn,
+      })
+    : {
+        poster: item.artwork.poster,
+        banner: item.artwork.banner,
+      };
   return {
     id: item.contentId,
     type: item.type,
     title: item.title,
-    artwork: {
-      poster: item.artwork.poster,
-      banner: item.artwork.banner,
-    },
+    artwork,
     genres: [...item.genres],
   };
 }

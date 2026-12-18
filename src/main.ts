@@ -86,6 +86,8 @@ import { loadSourceHttpGuardConfig } from './config/source-http-guard.js';
 import { createIoredisRedisClientFromUrl } from './infrastructure/cache/ioredis-redis-client.js';
 import { InMemoryRedisClient } from './infrastructure/cache/in-memory-redis-client.js';
 import { RedisAccessTokenDenyList } from './infrastructure/cache/redis-access-token-deny-list.js';
+import { RedisCatalogCache } from './infrastructure/cache/redis-catalog-cache.js';
+import { loadCatalogCacheLimits } from './application/catalog/catalog-cache-limits.js';
 import { HttpProprietaryCatalogClient } from './infrastructure/catalog/http-proprietary-catalog-client.js';
 import { HttpXtreamCodesClient } from './infrastructure/catalog/http-xtream-codes-client.js';
 import { IsolatedM3uPlaylistParser } from './infrastructure/catalog/isolated-m3u-playlist-parser.js';
@@ -170,6 +172,7 @@ async function bootstrap(): Promise<void> {
   const secretsLoaded = {
     databaseUrl: Boolean(secrets.databaseUrl),
     redisUrl: Boolean(secrets.redisUrl),
+    redisCacheUrl: Boolean(secrets.redisCacheUrl),
     jwtPrivateKey: Boolean(secrets.jwtPrivateKey),
     jwtPublicKey: Boolean(secrets.jwtPublicKey),
     sourceCredentialsDataKey: Boolean(secrets.sourceCredentialsDataKey),
@@ -196,6 +199,13 @@ async function bootstrap(): Promise<void> {
   const sessionRedis =
     createIoredisRedisClientFromUrl(secrets.redisUrl) ??
     new InMemoryRedisClient();
+
+  // BE-053 / INF-022: catalog cache Redis (separate URL; in-memory when unset).
+  const catalogCacheLimits = loadCatalogCacheLimits(process.env);
+  const cacheRedis =
+    createIoredisRedisClientFromUrl(secrets.redisCacheUrl) ??
+    new InMemoryRedisClient();
+  const catalogCache = new RedisCatalogCache(cacheRedis);
 
   // BE-020/BE-022/BE-028: register + login with device-bound session.
   const accountRepository = new InMemoryAccountRepository();
@@ -273,15 +283,34 @@ async function bootstrap(): Promise<void> {
   );
   // BE-050: merged channel index (ingest/refresh writes land here in BE-049).
   const catalogChannelRepository = new InMemoryCatalogChannelRepository();
-  const listCatalogChannels = new ListCatalogChannels(catalogChannelRepository);
   // BE-051: VOD home rows + content detail index.
   const catalogItemRepository = new InMemoryCatalogItemRepository();
-  const listCatalogVod = new ListCatalogVod(catalogItemRepository);
-  const getCatalogItem = new GetCatalogItem(catalogItemRepository);
+  // BE-053: Redis TTL cache + optional artwork CDN rewrite on catalog reads.
+  const listCatalogChannels = new ListCatalogChannels(
+    catalogChannelRepository,
+    catalogCache,
+    catalogCacheLimits.ttlSeconds,
+    catalogCacheLimits.artworkCdn,
+  );
+  const listCatalogVod = new ListCatalogVod(
+    catalogItemRepository,
+    catalogCache,
+    catalogCacheLimits.ttlSeconds,
+    catalogCacheLimits.artworkCdn,
+  );
+  const getCatalogItem = new GetCatalogItem(
+    catalogItemRepository,
+    catalogCache,
+    catalogCacheLimits.ttlSeconds,
+    catalogCacheLimits.artworkCdn,
+  );
   // BE-052: catalog search across channels + VOD (exact + prefix).
   const searchCatalog = new SearchCatalog(
     catalogChannelRepository,
     catalogItemRepository,
+    catalogCache,
+    catalogCacheLimits.ttlSeconds,
+    catalogCacheLimits.artworkCdn,
   );
   const normalizeCanonicalCatalog = new NormalizeCanonicalCatalog();
   // BE-041 / SEC-033: SSRF-safe source URL validation on create/update + fetch.
@@ -471,6 +500,7 @@ async function bootstrap(): Promise<void> {
     sourceHttpGuard.timeoutMs,
     catalogIngestLimits.staleAfterMs,
     notifySyncStateChanged,
+    catalogCache,
   );
   const refreshDueSourceCatalogs = new RefreshDueSourceCatalogs(
     sourceRepository,
@@ -698,6 +728,7 @@ async function bootstrap(): Promise<void> {
     listCatalogVod,
     getCatalogItem,
     searchCatalog,
+    catalogCacheTtlSeconds: catalogCacheLimits.ttlSeconds,
   })) {
     httpServer.register(route);
   }
@@ -844,6 +875,9 @@ async function bootstrap(): Promise<void> {
     apiRateLimitWindowSeconds: apiGatewayConfig.rateLimitWindowSeconds,
     apiMaxJsonBodyBytes: apiGatewayConfig.maxJsonBodyBytes,
     sessionRedisMode: secrets.redisUrl ? 'ioredis' : 'in-memory',
+    catalogCacheRedisMode: secrets.redisCacheUrl ? 'ioredis' : 'in-memory',
+    catalogCacheTtlSeconds: catalogCacheLimits.ttlSeconds,
+    artworkCdnConfigured: Boolean(catalogCacheLimits.artworkCdn.baseUrl),
     accountPersistence: 'in-memory',
     profilePersistence: 'in-memory',
     refreshTokenPersistence: 'in-memory',
@@ -855,6 +889,7 @@ async function bootstrap(): Promise<void> {
     catalogVodReady: Boolean(listCatalogVod),
     catalogItemDetailReady: Boolean(getCatalogItem),
     catalogSearchReady: Boolean(searchCatalog),
+    catalogCacheReady: Boolean(catalogCache),
     catalogItemPersistence: 'in-memory',
     deviceRegistryPersistence: 'in-memory',
     companionPushFallbackReady: Boolean(notifyCompanionStatusFallback),

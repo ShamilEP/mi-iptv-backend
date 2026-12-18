@@ -30,7 +30,8 @@ Logical secret names (stable for IaC later). Values are never committed; local/d
 | Secret name | Purpose | Env injection name (mock) |
 | --- | --- | --- |
 | `mi-iptv/{env}/database_url` | Postgres URL | `DATABASE_URL` |
-| `mi-iptv/{env}/redis_url` | Redis/Valkey URL | `REDIS_URL` |
+| `mi-iptv/{env}/redis_url` | Redis/Valkey URL (session / deny-list / pubsub) | `REDIS_URL` |
+| `mi-iptv/{env}/redis_cache_url` | Redis/Valkey URL (catalog cache, INF-022 / BE-053) | `REDIS_CACHE_URL` |
 | `mi-iptv/{env}/jwt_private_key` | Access/refresh signing key material | `JWT_PRIVATE_KEY` |
 | `mi-iptv/{env}/jwt_public_key` | Verification key material | `JWT_PUBLIC_KEY` |
 | `mi-iptv/{env}/source_credentials_data_key` | AES-256-GCM DEK for IPTV source credentials at rest (ciphertext in DB) | `SOURCE_CREDENTIALS_DATA_KEY` |

@@ -1,4 +1,9 @@
 import { DomainError } from '../../../domain/shared/domain-error.js';
+import {
+  ARTWORK_CDN_CACHE_CONTROL,
+  catalogJsonCacheControl,
+  DEFAULT_CATALOG_CACHE_TTL_SECONDS,
+} from '../../../domain/catalog/catalog-cache.js';
 import type { GetCatalogItem } from '../../../application/catalog/get-catalog-item.js';
 import type { ListCatalogChannels } from '../../../application/catalog/list-catalog-channels.js';
 import type { ListCatalogVod } from '../../../application/catalog/list-catalog-vod.js';
@@ -9,44 +14,60 @@ import type {
   HttpRoute,
 } from '../../../application/ports/http-server.js';
 
-const JSON_HEADERS = {
-  'content-type': 'application/json; charset=utf-8',
-} as const;
-
 export function createCatalogRoutes(deps: {
   readonly listCatalogChannels: ListCatalogChannels;
   readonly listCatalogVod: ListCatalogVod;
   readonly getCatalogItem: GetCatalogItem;
   readonly searchCatalog: SearchCatalog;
+  /** Private max-age for authenticated catalog JSON (BE-053). */
+  readonly catalogCacheTtlSeconds?: number;
 }): readonly HttpRoute[] {
+  const jsonHeaders = catalogJsonHeaders(
+    deps.catalogCacheTtlSeconds ?? DEFAULT_CATALOG_CACHE_TTL_SECONDS,
+  );
   return [
     {
       method: 'GET',
       path: '/api/v1/catalog/channels',
       handler: (request) =>
-        handleListChannels(request, deps.listCatalogChannels),
+        handleListChannels(request, deps.listCatalogChannels, jsonHeaders),
     },
     {
       method: 'GET',
       path: '/api/v1/catalog/vod',
-      handler: (request) => handleListVod(request, deps.listCatalogVod),
+      handler: (request) =>
+        handleListVod(request, deps.listCatalogVod, jsonHeaders),
     },
     {
       method: 'GET',
       path: '/api/v1/catalog/search',
-      handler: (request) => handleSearch(request, deps.searchCatalog),
+      handler: (request) =>
+        handleSearch(request, deps.searchCatalog, jsonHeaders),
     },
     {
       method: 'GET',
       path: '/api/v1/catalog/items/{id}',
-      handler: (request) => handleGetItem(request, deps.getCatalogItem),
+      handler: (request) =>
+        handleGetItem(request, deps.getCatalogItem, jsonHeaders),
     },
   ];
+}
+
+function catalogJsonHeaders(
+  ttlSeconds: number,
+): Record<string, string> {
+  return {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': catalogJsonCacheControl(ttlSeconds),
+    // Surfaces INF-031 CDN object policy for clients that fetch artwork URLs.
+    'x-artwork-cache-control': ARTWORK_CDN_CACHE_CONTROL,
+  };
 }
 
 async function handleListChannels(
   request: HttpRequest,
   listCatalogChannels: ListCatalogChannels,
+  headers: Record<string, string>,
 ): Promise<HttpResponse> {
   const accountId = requireAccountId(request);
   if (typeof accountId !== 'string') {
@@ -61,7 +82,7 @@ async function handleListChannels(
       cursor: request.query?.cursor,
       limit: request.query?.limit,
     });
-    return { statusCode: 200, headers: JSON_HEADERS, body: page };
+    return { statusCode: 200, headers, body: page };
   } catch (error: unknown) {
     return mapDomainError(error);
   }
@@ -70,6 +91,7 @@ async function handleListChannels(
 async function handleListVod(
   request: HttpRequest,
   listCatalogVod: ListCatalogVod,
+  headers: Record<string, string>,
 ): Promise<HttpResponse> {
   const accountId = requireAccountId(request);
   if (typeof accountId !== 'string') {
@@ -84,7 +106,7 @@ async function handleListVod(
       cursor: request.query?.cursor,
       limit: request.query?.limit,
     });
-    return { statusCode: 200, headers: JSON_HEADERS, body: page };
+    return { statusCode: 200, headers, body: page };
   } catch (error: unknown) {
     return mapDomainError(error);
   }
@@ -93,6 +115,7 @@ async function handleListVod(
 async function handleSearch(
   request: HttpRequest,
   searchCatalog: SearchCatalog,
+  headers: Record<string, string>,
 ): Promise<HttpResponse> {
   const accountId = requireAccountId(request);
   if (typeof accountId !== 'string') {
@@ -105,7 +128,7 @@ async function handleSearch(
       cursor: request.query?.cursor,
       limit: request.query?.limit,
     });
-    return { statusCode: 200, headers: JSON_HEADERS, body: page };
+    return { statusCode: 200, headers, body: page };
   } catch (error: unknown) {
     return mapDomainError(error);
   }
@@ -114,6 +137,7 @@ async function handleSearch(
 async function handleGetItem(
   request: HttpRequest,
   getCatalogItem: GetCatalogItem,
+  headers: Record<string, string>,
 ): Promise<HttpResponse> {
   const accountId = requireAccountId(request);
   if (typeof accountId !== 'string') {
@@ -124,7 +148,7 @@ async function handleGetItem(
       accountId,
       contentId: request.params?.id,
     });
-    return { statusCode: 200, headers: JSON_HEADERS, body: item };
+    return { statusCode: 200, headers, body: item };
   } catch (error: unknown) {
     return mapDomainError(error);
   }
@@ -134,7 +158,10 @@ function requireAccountId(request: HttpRequest): string | HttpResponse {
   if (request.accountId === undefined || request.accountId === null) {
     return {
       statusCode: 401,
-      headers: JSON_HEADERS,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      },
       body: {
         error: 'Bearer access token required',
         code: 'AUTH_ACCESS_INVALID',
@@ -155,7 +182,10 @@ function mapDomainError(error: unknown): HttpResponse {
           : 400;
     return {
       statusCode,
-      headers: JSON_HEADERS,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      },
       body: { error: error.message, code: error.code },
     };
   }

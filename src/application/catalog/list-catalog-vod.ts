@@ -4,11 +4,15 @@ import {
   parsePaginationQuery,
   type CursorPage,
 } from '../../domain/api/pagination.js';
+import type { CatalogArtworkCdnConfig } from '../../domain/catalog/catalog-artwork-cdn.js';
+import { DEFAULT_CATALOG_CACHE_TTL_SECONDS } from '../../domain/catalog/catalog-cache.js';
 import {
   CatalogVodError,
   parseCatalogVodFilters,
 } from '../../domain/catalog/catalog-vod.js';
+import type { CatalogCache } from '../ports/catalog-cache.js';
 import type { CatalogItemRepository } from '../ports/catalog-item-repository.js';
+import { cachedCatalogRead } from './cached-catalog-read.js';
 import {
   toCatalogVodPublicView,
   type CatalogVodPublicView,
@@ -25,9 +29,15 @@ export type ListCatalogVodInput = {
 
 /**
  * GET /api/v1/catalog/vod — merged VOD home rows by type / source / genre (BE-051).
+ * Redis page cache with TTL when a CatalogCache is wired (BE-053).
  */
 export class ListCatalogVod {
-  constructor(private readonly catalog: CatalogItemRepository) {}
+  constructor(
+    private readonly catalog: CatalogItemRepository,
+    private readonly cache: CatalogCache | null = null,
+    private readonly cacheTtlSeconds: number = DEFAULT_CATALOG_CACHE_TTL_SECONDS,
+    private readonly artworkCdn: CatalogArtworkCdnConfig | null = null,
+  ) {}
 
   async execute(
     input: ListCatalogVodInput,
@@ -48,15 +58,38 @@ export class ListCatalogVod {
       { cursor: input.cursor, limit: input.limit },
       CATALOG_PAGINATION,
     );
-    const result = await this.catalog.listVod({
+
+    const load = async (): Promise<CursorPage<CatalogVodPublicView>> => {
+      const result = await this.catalog.listVod({
+        accountId,
+        filters,
+        cursor: page.cursor,
+        limit: page.limit,
+      });
+      return buildCursorPage(
+        result.items.map((item) =>
+          toCatalogVodPublicView(item, this.artworkCdn ?? undefined),
+        ),
+        result.nextCursor,
+      );
+    };
+
+    if (this.cache === null) {
+      return load();
+    }
+    return cachedCatalogRead({
+      cache: this.cache,
+      scope: 'vod',
       accountId,
-      filters,
-      cursor: page.cursor,
-      limit: page.limit,
+      query: {
+        type: filters.type,
+        genre: filters.genre,
+        sourceId: filters.sourceId,
+        cursor: page.cursor,
+        limit: page.limit,
+      },
+      ttlSeconds: this.cacheTtlSeconds,
+      load,
     });
-    return buildCursorPage(
-      result.items.map(toCatalogVodPublicView),
-      result.nextCursor,
-    );
   }
 }

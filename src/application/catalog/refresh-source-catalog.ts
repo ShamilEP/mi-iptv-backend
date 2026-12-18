@@ -7,6 +7,7 @@ import { DomainError } from '../../domain/shared/domain-error.js';
 import type { UserSource } from '../../domain/sources/user-source.js';
 import { resolveSourceFailureStatus } from '../../domain/sources/source-failure-status.js';
 import type { AccountSyncClock } from '../ports/account-sync-clock.js';
+import type { CatalogCache } from '../ports/catalog-cache.js';
 import type { CatalogChannelRepository } from '../ports/catalog-channel-repository.js';
 import type { CatalogItemRepository } from '../ports/catalog-item-repository.js';
 import type { SourceCredentialCipher } from '../ports/source-credential-cipher.js';
@@ -76,6 +77,7 @@ export class RefreshSourceCatalog {
     private readonly timeoutMs: number,
     private readonly staleAfterMs: number = DEFAULT_SOURCE_CATALOG_STALE_AFTER_MS,
     private readonly notifyStateChanged: NotifySyncStateChanged | null = null,
+    private readonly catalogCache: CatalogCache | null = null,
   ) {}
 
   async execute(
@@ -157,6 +159,10 @@ export class RefreshSourceCatalog {
         channels: catalogChannelsFromCanonical(normalized.items),
         retainedContentIds: ingested.channelContentIds,
       });
+      // BE-053: bump account generation so Redis catalog pages miss.
+      if (this.catalogCache !== null) {
+        await this.catalogCache.invalidateAccount(input.accountId);
+      }
 
       const changeSeq = await this.syncClock.nextChangeSeq(input.accountId);
       const primarySaved = await this.sources.save({

@@ -17,6 +17,8 @@ export type AppConfig = {
 export type InjectedSecrets = {
   readonly databaseUrl: string | undefined;
   readonly redisUrl: string | undefined;
+  /** Catalog / EPG cache Redis (INF-022); separate from session `redisUrl`. */
+  readonly redisCacheUrl: string | undefined;
   readonly jwtPrivateKey: string | undefined;
   readonly jwtPublicKey: string | undefined;
   readonly sourceCredentialsDataKey: string | undefined;
@@ -77,12 +79,14 @@ export async function loadInjectedSecrets(
   const [
     databaseUrl,
     redisUrl,
+    redisCacheUrl,
     jwtPrivateKey,
     jwtPublicKey,
     sourceCredentialsDataKey,
   ] = await Promise.all([
     secretStore.getSecret(`${prefix}/database_url`),
     secretStore.getSecret(`${prefix}/redis_url`),
+    secretStore.getSecret(`${prefix}/redis_cache_url`),
     secretStore.getSecret(`${prefix}/jwt_private_key`),
     secretStore.getSecret(`${prefix}/jwt_public_key`),
     secretStore.getSecret(`${prefix}/source_credentials_data_key`),
@@ -91,6 +95,7 @@ export async function loadInjectedSecrets(
   return {
     databaseUrl,
     redisUrl,
+    redisCacheUrl,
     jwtPrivateKey,
     jwtPublicKey,
     sourceCredentialsDataKey,

@@ -1,8 +1,12 @@
+import type { CatalogArtworkCdnConfig } from '../../domain/catalog/catalog-artwork-cdn.js';
+import { DEFAULT_CATALOG_CACHE_TTL_SECONDS } from '../../domain/catalog/catalog-cache.js';
 import {
   CatalogItemError,
   parseCatalogItemId,
 } from '../../domain/catalog/catalog-item.js';
+import type { CatalogCache } from '../ports/catalog-cache.js';
 import type { CatalogItemRepository } from '../ports/catalog-item-repository.js';
+import { cachedCatalogRead } from './cached-catalog-read.js';
 import {
   toCatalogItemPublicView,
   type CatalogItemPublicView,
@@ -15,9 +19,15 @@ export type GetCatalogItemInput = {
 
 /**
  * GET /api/v1/catalog/items/{id} — content detail (BE-051 / FR-012).
+ * Redis page cache with TTL when a CatalogCache is wired (BE-053).
  */
 export class GetCatalogItem {
-  constructor(private readonly catalog: CatalogItemRepository) {}
+  constructor(
+    private readonly catalog: CatalogItemRepository,
+    private readonly cache: CatalogCache | null = null,
+    private readonly cacheTtlSeconds: number = DEFAULT_CATALOG_CACHE_TTL_SECONDS,
+    private readonly artworkCdn: CatalogArtworkCdnConfig | null = null,
+  ) {}
 
   async execute(input: GetCatalogItemInput): Promise<CatalogItemPublicView> {
     const accountId = input.accountId.trim();
@@ -28,13 +38,28 @@ export class GetCatalogItem {
       );
     }
     const contentId = parseCatalogItemId(input.contentId);
-    const item = await this.catalog.getById({ accountId, contentId });
-    if (item === null) {
-      throw new CatalogItemError(
-        'catalog item not found',
-        'CATALOG_ITEM_NOT_FOUND',
-      );
+
+    const load = async (): Promise<CatalogItemPublicView> => {
+      const item = await this.catalog.getById({ accountId, contentId });
+      if (item === null) {
+        throw new CatalogItemError(
+          'catalog item not found',
+          'CATALOG_ITEM_NOT_FOUND',
+        );
+      }
+      return toCatalogItemPublicView(item, this.artworkCdn ?? undefined);
+    };
+
+    if (this.cache === null) {
+      return load();
     }
-    return toCatalogItemPublicView(item);
+    return cachedCatalogRead({
+      cache: this.cache,
+      scope: 'item',
+      accountId,
+      query: { contentId },
+      ttlSeconds: this.cacheTtlSeconds,
+      load,
+    });
   }
 }
