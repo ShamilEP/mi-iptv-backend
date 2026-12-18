@@ -25,6 +25,8 @@ const SENSITIVE_EXACT = new Set(
     'databaseurl',
     'redis_url',
     'redisurl',
+    'redis_cache_url',
+    'rediscacheurl',
     'jwt_private_key',
     'jwtprivatekey',
     'jwt_public_key',

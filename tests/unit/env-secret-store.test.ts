@@ -59,10 +59,12 @@ describe('loadConfig / loadInjectedSecrets', () => {
     const store = new EnvSecretStore({
       DATABASE_URL: 'postgresql://qa/db',
       REDIS_URL: 'redis://qa',
+      REDIS_CACHE_URL: 'redis://qa-cache',
     });
     const secrets = await loadInjectedSecrets('qa', store);
     assert.equal(secrets.databaseUrl, 'postgresql://qa/db');
     assert.equal(secrets.redisUrl, 'redis://qa');
+    assert.equal(secrets.redisCacheUrl, 'redis://qa-cache');
     assert.equal(secrets.jwtPrivateKey, undefined);
   });
 });

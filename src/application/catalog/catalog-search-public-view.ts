@@ -1,3 +1,7 @@
+import {
+  rewriteCatalogArtwork,
+  type CatalogArtworkCdnConfig,
+} from '../../domain/catalog/catalog-artwork-cdn.js';
 import type { CatalogSearchHit } from '../../domain/catalog/catalog-search.js';
 
 /** OpenAPI `CatalogItemSummary` for search hits. */
@@ -14,15 +18,23 @@ export type CatalogSearchPublicView = {
 
 export function toCatalogSearchPublicView(
   hit: CatalogSearchHit,
+  artworkCdn?: CatalogArtworkCdnConfig,
 ): CatalogSearchPublicView {
+  const artwork = artworkCdn
+    ? rewriteCatalogArtwork({
+        contentId: hit.contentId,
+        artwork: hit.artwork,
+        cdn: artworkCdn,
+      })
+    : {
+        poster: hit.artwork.poster,
+        banner: hit.artwork.banner,
+      };
   return {
     id: hit.contentId,
     type: hit.type,
     title: hit.title,
-    artwork: {
-      poster: hit.artwork.poster,
-      banner: hit.artwork.banner,
-    },
+    artwork,
     genres: [...hit.genres],
   };
 }

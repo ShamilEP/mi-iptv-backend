@@ -1,3 +1,7 @@
+import {
+  rewriteCatalogArtwork,
+  type CatalogArtworkCdnConfig,
+} from '../../domain/catalog/catalog-artwork-cdn.js';
 import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
 import { playableOrderedStreamRefs } from '../../domain/catalog/catalog-stream-mapping.js';
 
@@ -25,6 +29,7 @@ export type CatalogItemPublicView = {
 
 export function toCatalogItemPublicView(
   item: CatalogItem,
+  artworkCdn?: CatalogArtworkCdnConfig,
 ): CatalogItemPublicView {
   // Playable-only, sorted for source failover (BE-048 / US-04).
   const streams = playableOrderedStreamRefs(item.streams).map((stream) => ({
@@ -32,16 +37,23 @@ export function toCatalogItemPublicView(
     protocol: stream.protocol,
     priority: stream.priority,
   }));
+  const artwork = artworkCdn
+    ? rewriteCatalogArtwork({
+        contentId: item.contentId,
+        artwork: item.artwork,
+        cdn: artworkCdn,
+      })
+    : {
+        poster: item.artwork.poster,
+        banner: item.artwork.banner,
+      };
   return {
     id: item.contentId,
     type: item.type,
     title: item.title,
     synopsis: item.synopsis,
     durationSec: item.durationSec,
-    artwork: {
-      poster: item.artwork.poster,
-      banner: item.artwork.banner,
-    },
+    artwork,
     genres: [...item.genres],
     streams,
   };

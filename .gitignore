@@ -12,7 +12,8 @@ coverage/
 !.env.example
 *.pem
 *.key
-secrets/
+# Root-only ops vault — do not ignore src/infrastructure/secrets adapters.
+/secrets/
 **/credentials*.json
 
 # Logs & OS

@@ -4,6 +4,8 @@ import {
   SEARCH_PAGINATION,
   type CursorPage,
 } from '../../domain/api/pagination.js';
+import type { CatalogArtworkCdnConfig } from '../../domain/catalog/catalog-artwork-cdn.js';
+import { DEFAULT_CATALOG_CACHE_TTL_SECONDS } from '../../domain/catalog/catalog-cache.js';
 import type { CatalogChannel } from '../../domain/catalog/catalog-channel.js';
 import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
 import {
@@ -11,8 +13,10 @@ import {
   parseCatalogSearchQuery,
   type CatalogSearchHit,
 } from '../../domain/catalog/catalog-search.js';
+import type { CatalogCache } from '../ports/catalog-cache.js';
 import type { CatalogChannelRepository } from '../ports/catalog-channel-repository.js';
 import type { CatalogItemRepository } from '../ports/catalog-item-repository.js';
+import { cachedCatalogRead } from './cached-catalog-read.js';
 import {
   toCatalogSearchPublicView,
   type CatalogSearchPublicView,
@@ -28,11 +32,15 @@ export type SearchCatalogInput = {
 
 /**
  * GET /api/v1/catalog/search — title / channel / genre exact+prefix (BE-052).
+ * Redis page cache with TTL when a CatalogCache is wired (BE-053).
  */
 export class SearchCatalog {
   constructor(
     private readonly channels: CatalogChannelRepository,
     private readonly items: CatalogItemRepository,
+    private readonly cache: CatalogCache | null = null,
+    private readonly cacheTtlSeconds: number = DEFAULT_CATALOG_CACHE_TTL_SECONDS,
+    private readonly artworkCdn: CatalogArtworkCdnConfig | null = null,
   ) {}
 
   async execute(
@@ -51,41 +59,61 @@ export class SearchCatalog {
       SEARCH_PAGINATION,
     );
 
-    const ordered = pageOrderedSections({
-      sections: [
-        mapSection(
-          this.channels.iterateSearchChannels({ accountId, foldedQuery }),
-          channelToHit,
-        ),
-        mapVod(
-          this.items.iterateSearchVod({
-            accountId,
-            foldedQuery,
-            type: 'vod_movie',
-          }),
-        ),
-        mapVod(
-          this.items.iterateSearchVod({
-            accountId,
-            foldedQuery,
-            type: 'vod_series',
-          }),
-        ),
-      ],
-      cursor: page.cursor,
-      limit: page.limit,
-      contentId: (hit) => hit.contentId,
-      invalidCursor: () =>
-        new CatalogSearchError(
-          'cursor does not match a search hit in this result set',
-          'CATALOG_CURSOR_INVALID',
-        ),
-    });
+    const load = async (): Promise<CursorPage<CatalogSearchPublicView>> => {
+      const ordered = pageOrderedSections({
+        sections: [
+          mapSection(
+            this.channels.iterateSearchChannels({ accountId, foldedQuery }),
+            channelToHit,
+          ),
+          mapVod(
+            this.items.iterateSearchVod({
+              accountId,
+              foldedQuery,
+              type: 'vod_movie',
+            }),
+          ),
+          mapVod(
+            this.items.iterateSearchVod({
+              accountId,
+              foldedQuery,
+              type: 'vod_series',
+            }),
+          ),
+        ],
+        cursor: page.cursor,
+        limit: page.limit,
+        contentId: (hit) => hit.contentId,
+        invalidCursor: () =>
+          new CatalogSearchError(
+            'cursor does not match a search hit in this result set',
+            'CATALOG_CURSOR_INVALID',
+          ),
+      });
 
-    return buildCursorPage(
-      ordered.items.map(toCatalogSearchPublicView),
-      ordered.nextCursor,
-    );
+      return buildCursorPage(
+        ordered.items.map((hit) =>
+          toCatalogSearchPublicView(hit, this.artworkCdn ?? undefined),
+        ),
+        ordered.nextCursor,
+      );
+    };
+
+    if (this.cache === null) {
+      return load();
+    }
+    return cachedCatalogRead({
+      cache: this.cache,
+      scope: 'search',
+      accountId,
+      query: {
+        q: foldedQuery,
+        cursor: page.cursor,
+        limit: page.limit,
+      },
+      ttlSeconds: this.cacheTtlSeconds,
+      load,
+    });
   }
 }
 
