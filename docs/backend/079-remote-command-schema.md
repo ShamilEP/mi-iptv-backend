@@ -33,7 +33,9 @@ Companion publishes on its own `dev:{companionId}` channel:
 }
 ```
 
-Server validates, rate-limits, AuthZ (same-account TV), then fans out onto `dev:{targetDeviceId}`.
+Server validates (incl. `clientSentAt` freshness), claims `commandId` against replay,
+rate-limits (stricter for `text`), AuthZ (companion → same-account TV), then fans out onto
+`dev:{targetDeviceId}` (SEC-035).
 
 TV publishes ack on its channel; server routes it back to the companion:
 
@@ -51,7 +53,13 @@ Validation / offline / rate-limit failures publish `kind: "nack"` to the compani
 
 ## Rate limit
 
-`60` commands / `10` s per `accountId` + sender device (`rl:remote:{accountId}:{senderDeviceId}`).
+- General: `60` commands / `10` s per `accountId` + sender (`rl:remote:{accountId}:{senderDeviceId}`).
+- Text: `10` / `10` s stacked (`rl:remote-text:{accountId}:{senderDeviceId}`) — SEC-035.
+
+## Replay / freshness (SEC-035)
+
+- `clientSentAt` must be ISO-8601 and within ±30s of server clock.
+- `rt:seen:{accountId}:{commandId}` (TTL 60s) rejects duplicate `commandId` (`REMOTE_COMMAND_REPLAY`).
 
 ## Pending ack map
 

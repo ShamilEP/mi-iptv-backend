@@ -59,7 +59,7 @@ export class NodeRealtimeGateway {
       readonly flushPendingCommands?: FlushPendingDeviceCommands;
       /** Optional: announce online/offline to account peers (BE-076). */
       readonly announcePresence?: AnnounceDevicePresence;
-      /** Optional: validate / rate-limit / route companion remote commands (BE-079). */
+      /** Optional: validate / AuthZ / replay / rate-limit / route companion remote commands (BE-079 / SEC-035). */
       readonly routeRemoteCommand?: RouteRemoteCommand;
       /** Optional: route TV execution acks back to the companion (BE-079). */
       readonly routeRemoteCommandAck?: RouteRemoteCommandAck;

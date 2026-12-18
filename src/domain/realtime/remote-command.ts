@@ -1,5 +1,6 @@
 import { DomainError } from '../shared/domain-error.js';
 import {
+  REMOTE_COMMAND_CLIENT_SENT_MAX_SKEW_SECONDS,
   REMOTE_COMMAND_SEEK_STEP_SEC,
   REMOTE_COMMAND_TEXT_MAX_LENGTH,
 } from './remote-command-limits.js';
@@ -119,10 +120,7 @@ export function parseRemoteCommandPayload(
     body['targetDeviceId'],
     'targetDeviceId',
   );
-  const clientSentAt = requireNonEmptyString(
-    body['clientSentAt'],
-    'clientSentAt',
-  );
+  const clientSentAt = parseClientSentAt(body['clientSentAt']);
   const nameRaw = requireNonEmptyString(body['name'], 'name');
 
   if (isUnsupportedRemoteCommandWireName(nameRaw)) {
@@ -239,6 +237,43 @@ export function buildRemoteCommandNackWirePayload(
     code,
     error,
   };
+}
+
+/**
+ * Reject envelopes whose clientSentAt is outside the allowed skew window (SEC-035).
+ * Call after parse with the authoritative server clock.
+ */
+export function assertRemoteCommandClientSentAtFresh(
+  clientSentAt: string,
+  now: Date = new Date(),
+  maxSkewSeconds: number = REMOTE_COMMAND_CLIENT_SENT_MAX_SKEW_SECONDS,
+): void {
+  const sentMs = Date.parse(clientSentAt);
+  if (Number.isNaN(sentMs)) {
+    throw remoteCommandError(
+      'clientSentAt must be an ISO-8601 timestamp',
+      'REMOTE_COMMAND_CLIENT_SENT_INVALID',
+    );
+  }
+  const skewMs = Math.abs(now.getTime() - sentMs);
+  if (skewMs > maxSkewSeconds * 1000) {
+    throw remoteCommandError(
+      `clientSentAt skew exceeds ${maxSkewSeconds}s`,
+      'REMOTE_COMMAND_CLIENT_SENT_STALE',
+    );
+  }
+}
+
+function parseClientSentAt(value: unknown): string {
+  const raw = requireNonEmptyString(value, 'clientSentAt');
+  const ms = Date.parse(raw);
+  if (Number.isNaN(ms)) {
+    throw remoteCommandError(
+      'clientSentAt must be an ISO-8601 timestamp',
+      'REMOTE_COMMAND_CLIENT_SENT_INVALID',
+    );
+  }
+  return new Date(ms).toISOString();
 }
 
 function parseSeekDirection(value: unknown): RemoteSeekDirection {

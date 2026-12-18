@@ -53,6 +53,7 @@ import type { JwtSigningKeyStore } from './application/ports/jwt-signing-key-sto
 import { AuthenticateRealtimeHandshake } from './application/realtime/authenticate-realtime-handshake.js';
 import { FanOutDeviceCommand } from './application/realtime/fan-out-device-command.js';
 import { RemoteCommandRateLimitGuard } from './application/realtime/remote-command-rate-limit-guard.js';
+import { RemoteCommandReplayGuard } from './application/realtime/remote-command-replay-guard.js';
 import { RouteRemoteCommand } from './application/realtime/route-remote-command.js';
 import { RouteRemoteCommandAck } from './application/realtime/route-remote-command-ack.js';
 import { CreateSource } from './application/sources/create-source.js';
@@ -396,19 +397,21 @@ async function bootstrap(): Promise<void> {
     fanOutDeviceCommand,
     pushNotifier,
   );
-  // BE-079: remote-command schema validate + rate-limit + ack routing.
-  // Pending map on session Redis (ioredis or in-memory) so TV acks cross nodes.
+  // BE-079 / SEC-035: validate + freshness/replay + rate-limit + AuthZ + ack routing.
+  // Pending / seen / rate keys on session Redis so controls work across BFF nodes.
   const remoteCommandPendingStore = new RedisRemoteCommandPendingStore(
     sessionRedis,
   );
   const remoteCommandRateLimitGuard = new RemoteCommandRateLimitGuard(
     sessionRedis,
   );
+  const remoteCommandReplayGuard = new RemoteCommandReplayGuard(sessionRedis);
   const routeRemoteCommand = new RouteRemoteCommand(
     deviceRepository,
     fanOutDeviceCommand,
     remoteCommandRateLimitGuard,
     remoteCommandPendingStore,
+    remoteCommandReplayGuard,
   );
   const routeRemoteCommandAck = new RouteRemoteCommandAck(
     remoteCommandPendingStore,

@@ -1,4 +1,5 @@
 import {
+  assertRemoteCommandClientSentAtFresh,
   buildRemoteCommandNackWirePayload,
   buildRemoteCommandWirePayload,
   parseRemoteCommandPayload,
@@ -10,11 +11,14 @@ import type { DeviceRepository } from '../ports/device-repository.js';
 import type { RemoteCommandPendingStore } from '../ports/remote-command-pending-store.js';
 import type { FanOutDeviceCommand } from './fan-out-device-command.js';
 import type { RemoteCommandRateLimitGuard } from './remote-command-rate-limit-guard.js';
+import type { RemoteCommandReplayGuard } from './remote-command-replay-guard.js';
 
 export type RouteRemoteCommandInput = {
   readonly accountId: string;
   readonly senderDeviceId: string;
   readonly rawPayload: unknown;
+  /** Optional injectable clock for skew tests (SEC-035). */
+  readonly now?: Date;
 };
 
 export type RouteRemoteCommandResult =
@@ -32,7 +36,8 @@ export type RouteRemoteCommandResult =
     };
 
 /**
- * Validate TV-016 remote schema, rate-limit, AuthZ target TV, fan-out, track for ack (BE-079).
+ * Secure companion→TV remote routing (BE-079 / SEC-035):
+ * validate → freshness → replay claim → rate limits → AuthZ → fan-out → pending ack.
  */
 export class RouteRemoteCommand {
   constructor(
@@ -40,6 +45,7 @@ export class RouteRemoteCommand {
     private readonly fanOut: FanOutDeviceCommand,
     private readonly rateLimit: RemoteCommandRateLimitGuard,
     private readonly pending: RemoteCommandPendingStore,
+    private readonly replay: RemoteCommandReplayGuard,
     private readonly pendingTtlSeconds: number = REMOTE_COMMAND_PENDING_TTL_SECONDS,
   ) {}
 
@@ -49,12 +55,25 @@ export class RouteRemoteCommand {
     let command: RemoteCommandPayload;
     try {
       command = parseRemoteCommandPayload(input.rawPayload);
+      assertRemoteCommandClientSentAtFresh(command.clientSentAt, input.now);
     } catch (error: unknown) {
       return this.rejectFromError(error, extractCommandId(input.rawPayload));
     }
 
     try {
+      await this.replay.claim(input.accountId, command.commandId);
+    } catch (error: unknown) {
+      return this.rejectFromError(error, command.commandId);
+    }
+
+    try {
       await this.rateLimit.consume(input.accountId, input.senderDeviceId);
+      if (command.name === 'text') {
+        await this.rateLimit.consumeText(
+          input.accountId,
+          input.senderDeviceId,
+        );
+      }
     } catch (error: unknown) {
       return this.rejectFromError(error, command.commandId);
     }
@@ -108,7 +127,21 @@ export class RouteRemoteCommand {
     if (sender === null || sender.revokedAt !== null) {
       throw new DomainError('Sender device not found', 'DEVICE_NOT_FOUND');
     }
+    if (sender.deviceType !== 'companion') {
+      throw new DomainError(
+        'Only companion devices may send remote commands',
+        'REMOTE_COMMAND_SENDER_NOT_COMPANION',
+      );
+    }
 
+    if (command.targetDeviceId === input.senderDeviceId) {
+      throw new DomainError(
+        'Remote command cannot target the sender device',
+        'REMOTE_COMMAND_TARGET_INVALID',
+      );
+    }
+
+    // Tenant scope: findById(accountId, …) prevents cross-account IDOR / injection.
     const target = await this.devices.findById(
       input.accountId,
       command.targetDeviceId,
