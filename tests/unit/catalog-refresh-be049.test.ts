@@ -138,7 +138,7 @@ describe('BE-049 catalog refresh jobs and source health', () => {
     const third = await api.refresh.execute({
       accountId: ACCOUNT,
       sourceId: created.id,
-      now: new Date('2026-11-29T12:10:00.000Z'),
+      now: new Date(),
     });
     assert.equal(third.refreshed, true);
     assert.equal(third.unchanged, false);

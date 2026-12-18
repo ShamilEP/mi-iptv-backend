@@ -35,8 +35,9 @@ Aligned with `db/migrations/001_postgres_schema.sql` on `app.catalog_items`:
 | `ix_items_account_type` / `ix_items_provider_type` | Scope + type grouping (`channel` / movie / series) |
 | `ix_items_title_trgm` / `ix_items_tsv` | **Release 1** typo tolerance / full-text — not used for MVP exact+prefix |
 
-Sprint 0 in-memory adapters apply the same match semantics with a linear scan
-over the merged channel and VOD indexes (`foldIdentityText`).
+Sprint 0 in-memory adapters apply the same match semantics with a cached
+title/genre index (BE-054). Search walks exact then prefix and stops after
+the requested page instead of sorting every merged row.
 
 When a Postgres adapter lands, search should:
 

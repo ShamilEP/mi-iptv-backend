@@ -4,20 +4,20 @@ import {
   SEARCH_PAGINATION,
   type CursorPage,
 } from '../../domain/api/pagination.js';
+import type { CatalogChannel } from '../../domain/catalog/catalog-channel.js';
+import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
 import {
   CatalogSearchError,
-  compareCatalogSearchHits,
   parseCatalogSearchQuery,
   type CatalogSearchHit,
 } from '../../domain/catalog/catalog-search.js';
-import type { CatalogChannel } from '../../domain/catalog/catalog-channel.js';
-import type { CatalogItem } from '../../domain/catalog/catalog-item.js';
 import type { CatalogChannelRepository } from '../ports/catalog-channel-repository.js';
 import type { CatalogItemRepository } from '../ports/catalog-item-repository.js';
 import {
   toCatalogSearchPublicView,
   type CatalogSearchPublicView,
 } from './catalog-search-public-view.js';
+import { pageOrderedSections } from './page-ordered-sections.js';
 
 export type SearchCatalogInput = {
   readonly accountId: string;
@@ -51,29 +51,41 @@ export class SearchCatalog {
       SEARCH_PAGINATION,
     );
 
-    const [channelRows, vodRows] = await Promise.all([
-      this.channels.searchChannels({ accountId, foldedQuery }),
-      this.items.searchVod({ accountId, foldedQuery }),
-    ]);
+    const ordered = pageOrderedSections({
+      sections: [
+        mapSection(
+          this.channels.iterateSearchChannels({ accountId, foldedQuery }),
+          channelToHit,
+        ),
+        mapVod(
+          this.items.iterateSearchVod({
+            accountId,
+            foldedQuery,
+            type: 'vod_movie',
+          }),
+        ),
+        mapVod(
+          this.items.iterateSearchVod({
+            accountId,
+            foldedQuery,
+            type: 'vod_series',
+          }),
+        ),
+      ],
+      cursor: page.cursor,
+      limit: page.limit,
+      contentId: (hit) => hit.contentId,
+      invalidCursor: () =>
+        new CatalogSearchError(
+          'cursor does not match a search hit in this result set',
+          'CATALOG_CURSOR_INVALID',
+        ),
+    });
 
-    const hits: CatalogSearchHit[] = [
-      ...channelRows.map(channelToHit),
-      ...vodRows
-        .map(vodToHit)
-        .filter((hit): hit is CatalogSearchHit => hit !== null),
-    ];
-    hits.sort((left, right) =>
-      compareCatalogSearchHits(left, right, foldedQuery),
+    return buildCursorPage(
+      ordered.items.map(toCatalogSearchPublicView),
+      ordered.nextCursor,
     );
-
-    const start = resolveStartIndex(hits, page.cursor);
-    const slice = hits.slice(start, start + page.limit);
-    const nextCursor =
-      start + page.limit < hits.length
-        ? (slice[slice.length - 1]?.contentId ?? null)
-        : null;
-
-    return buildCursorPage(slice.map(toCatalogSearchPublicView), nextCursor);
   }
 }
 
@@ -100,19 +112,20 @@ function vodToHit(item: CatalogItem): CatalogSearchHit | null {
   };
 }
 
-function resolveStartIndex(
-  hits: readonly CatalogSearchHit[],
-  cursor: string | null,
-): number {
-  if (cursor === null) {
-    return 0;
+function* mapSection(
+  source: Iterable<CatalogChannel>,
+  map: (value: CatalogChannel) => CatalogSearchHit,
+): Generator<CatalogSearchHit> {
+  for (const value of source) {
+    yield map(value);
   }
-  const index = hits.findIndex((hit) => hit.contentId === cursor);
-  if (index < 0) {
-    throw new CatalogSearchError(
-      'cursor does not match a search hit in this result set',
-      'CATALOG_CURSOR_INVALID',
-    );
+}
+
+function* mapVod(source: Iterable<CatalogItem>): Generator<CatalogSearchHit> {
+  for (const item of source) {
+    const hit = vodToHit(item);
+    if (hit !== null) {
+      yield hit;
+    }
   }
-  return index + 1;
 }
